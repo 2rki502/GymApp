@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   availableIn, discoverExercises, envClass, HOME_GEAR, isCompatible, LEVELS, missingAtHome, routineConflicts, suggestAlternatives,
-  swapInRoutine, toggleGear, type TrainingPrefs,
+  swapInRoutine, toggleGear, upgradeGear, type TrainingPrefs,
 } from '@/domain/compat';
 import type { Exercise, HomeGear, Level, Routine } from '@/domain/types';
 import { makeBackup, parseBackup } from '@/lib/backup';
 import { makeLookup } from '@/store/selectors';
-import { useData } from '@/store/useData';
+import { migrateData, useData } from '@/store/useData';
 import { EXERCISES } from './exercises';
 import { fillSlots, homeRoutinesFor, PROGRAM_DEFS, programsFor } from './plans';
 import { HOME_ROUTINES, SPLIT_PRESETS } from './templates';
@@ -48,7 +48,7 @@ describe('exercise classification', () => {
     expect(ex('back-squat').requires).toEqual([['barbell']]);
     expect(ex('goblet-squat').requires).toEqual([['dumbbells', 'kettlebells']]);
     expect(ex('push-up').requires).toEqual([]);
-    expect(ex('russian-twist').optional).toEqual(['dumbbells', 'kettlebells']);
+    expect(ex('russian-twist').optional).toEqual(['dumbbells', 'kettlebells', 'plates']);
     expect(ex('bulgarian-split-squat').optional).toContain('bench');
   });
 });
@@ -122,11 +122,46 @@ describe('filtering by where you train', () => {
     for (const e of EXERCISES) if (e.envs!.includes('home')) expect(e.homeGroup, e.id).toBeDefined();
   });
 
-  it('treats "No equipment" as exclusive when picking gear', () => {
-    expect(toggleGear(['none'], 'dumbbells')).toEqual(['dumbbells']);
-    expect(toggleGear(['bands', 'dumbbells'], 'none')).toEqual(['none']);
+  it('lets bodyweight combine freely with any equipment', () => {
+    // Selecting equipment never clears bodyweight, and selecting bodyweight never clears equipment.
+    expect(toggleGear(['none'], 'dumbbells')).toEqual(['none', 'dumbbells']);
+    expect(toggleGear(['bands', 'dumbbells'], 'none')).toEqual(['none', 'dumbbells', 'bands']);
     expect(toggleGear(['bands'], 'dumbbells')).toEqual(['dumbbells', 'bands']);
     expect(toggleGear(['dumbbells', 'bands'], 'bands')).toEqual(['dumbbells']);
+    expect(toggleGear(['none', 'dumbbells'], 'none')).toEqual(['dumbbells']);
+    // Every option can be on at once, and all can be turned off again.
+    let all: HomeGear[] = [];
+    for (const g of HOME_GEAR) all = toggleGear(all, g);
+    expect(all).toEqual(HOME_GEAR);
+    for (const g of HOME_GEAR) all = toggleGear(all, g);
+    expect(all).toEqual([]);
+  });
+
+  it('keeps bodyweight exercises available whatever equipment is selected', () => {
+    const bodyweight = ['push-up', 'plank', 'bodyweight-squat', 'reverse-lunge'];
+    for (const gear of [[], ['none'], ['dumbbells'], ['none', 'dumbbells', 'bands'], ALL_GEAR] as HomeGear[][]) {
+      for (const id of bodyweight) expect(isCompatible(ex(id), prefs('home', gear)), `${id} with ${gear}`).toBe(true);
+    }
+  });
+
+  it('treats no selection as bodyweight only', () => {
+    const none = view(prefs('home', []));
+    expect(none.map((e) => e.id).sort()).toEqual(view(prefs('home', ['none'])).map((e) => e.id).sort());
+    expect(none.every((e) => missingAtHome(e, []).length === 0)).toBe(true);
+  });
+
+  it('recommends equipment exercises only with that equipment', () => {
+    expect(isCompatible(ex('db-curl'), prefs('home', ['none', 'bands']))).toBe(false);
+    expect(isCompatible(ex('db-curl'), prefs('home', ['none', 'dumbbells']))).toBe(true);
+    expect(isCompatible(ex('band-row'), prefs('home', ['none', 'dumbbells']))).toBe(false);
+  });
+
+  it('upgrades the old "Barbell and weights" option to barbell plus plates, once', () => {
+    expect(upgradeGear(['dumbbells', 'barbell'])).toEqual(['dumbbells', 'barbell', 'plates']);
+    expect(upgradeGear(['dumbbells'])).toEqual(['dumbbells']);
+    expect(migrateData({ settings: { homeGear: ['barbell'] as HomeGear[] } }, 1).settings.homeGear).toEqual(['barbell', 'plates']);
+    // Already on the new schema: a user who removed plates keeps them removed.
+    expect(migrateData({ settings: { homeGear: ['barbell'] as HomeGear[] } }, 2).settings.homeGear).toEqual(['barbell']);
   });
 });
 

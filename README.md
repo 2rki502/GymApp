@@ -109,6 +109,29 @@ They can be changed any time in Profile → **Workout Preferences**, and the who
   Workouts and the routine editor, with suggested swaps you can tap; history, records and splits are untouched.
 - `src/data/compat.test.ts` checks the classification and every filtering, swap and program rule.
 
+## Fitness goals
+
+Five goals: Gain Weight, Build Muscle, Improve Fitness, Maintain Weight and Lose Weight. You pick a
+required **primary** goal and an optional **secondary** goal. Only goals that combine are offered:
+never the same goal twice, and never two weight goals. The rules live in `src/domain/goals.ts`.
+Goals can be changed any time in Profile → **Fitness Goals**.
+
+The primary goal always counts for more:
+
+- **Calories:** the primary weight goal sets the direction. If the primary goal is Build Muscle or
+  Improve Fitness, a secondary weight goal sets it instead, at a gentler pace. Protein and fat blend
+  70% primary and 30% secondary. Under-18s never get a calorie deficit, and any surplus is capped.
+- **Training:** rep ranges follow the primary goal. Rest is blended. Maintain Weight trains with one
+  set less. Improve Fitness and Lose Weight add a conditioning finisher to every workout as the
+  primary goal, or to every other workout as the secondary goal. The recommended program depends on
+  both experience level and goals.
+- **Progress:** Home's **Your focus** card shows the measure that matters for each goal: body-weight
+  trend, weekly sets, or workouts and conditioning work this week (`src/domain/focus.ts`).
+
+Home equipment is an independent multi-select. **Bodyweight** combines with any equipment, and
+selecting nothing means bodyweight only. Home plans mix the kinds of equipment you selected (for
+example dumbbell, band and bodyweight exercises) and never use equipment you don't have.
+
 ## Nutrition
 
 On first launch a short questionnaire sets personal daily calorie and macro targets (goal, gender,

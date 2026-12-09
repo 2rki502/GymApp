@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { HOME_GEAR, LEVELS, missingAtHome, PLACES, swapInRoutine, toggleGear, type TrainingPrefs } from '@/domain/compat';
-import type { Exercise, Gear, HomeGear, Level, WorkoutPlace } from '@/domain/types';
-import { ChoiceList } from '@/features/nutrition/parts';
+import type { Exercise, FitnessGoal, Gear, HomeGear, Level, WorkoutPlace } from '@/domain/types';
+import { ChoiceList, GOAL_ICON, GoalPicker, MinorNote, SecondaryGoalPicker } from '@/features/nutrition/parts';
+import { ageFromBirthYear } from '@/domain/nutrition';
+import { fitSecondary } from '@/domain/goals';
 import { ExerciseThumb } from '@/features/library/figure/Figure';
 import { joinList, t } from '@/i18n';
 import { navigate } from '@/lib/router';
@@ -18,7 +20,7 @@ import './prefs.css';
 
 export const PLACE_ICON: Record<WorkoutPlace, IconName> = { gym: 'dumbbell', home: 'home', both: 'swap' };
 const GEAR_ICON: Record<HomeGear, IconName> = {
-  none: 'user', dumbbells: 'dumbbell', bench: 'bench', bands: 'band', pullupBar: 'pullupBar', kettlebells: 'kettlebell', barbell: 'barbell', other: 'more',
+  none: 'user', dumbbells: 'dumbbell', bench: 'bench', bands: 'band', pullupBar: 'pullupBar', kettlebells: 'kettlebell', barbell: 'barbell', plates: 'plate', mat: 'mat', other: 'more',
 };
 const LEVEL_ICON: Record<Level, IconName> = { Beginner: 'target', Intermediate: 'chart', Advanced: 'trophy' };
 
@@ -26,9 +28,9 @@ export const placeLabel = (p: WorkoutPlace) => t(`place.${p}`);
 export const gearLabel = (g: HomeGear) => t(`gear.${g}`);
 export const levelName = (l: Level) => t(`level.${l}`);
 
-/** "Dumbbells, Resistance bands +2" for compact rows. */
+/** "Dumbbells, Resistance bands +2" for compact rows. Nothing selected = bodyweight only. */
 export function gearSummary(gear: HomeGear[], max = 2): string {
-  if (!gear.length) return t('pf.notSet');
+  if (!gear.length || (gear.length === 1 && gear[0] === 'none')) return t('gear.bodyweightOnly');
   const names = gear.map(gearLabel);
   return names.length > max ? `${joinList(names.slice(0, max))} +${names.length - max}` : joinList(names);
 }
@@ -65,33 +67,44 @@ export function LevelPicker({ value, onChange }: { value: Level | null; onChange
   );
 }
 
-export function GearPicker({ value, onChange }: { value: HomeGear[]; onChange: (v: HomeGear[]) => void }) {
+/**
+ * Independent multi-select cards: any combination works, including bodyweight with
+ * equipment. Selecting one option never clears another.
+ */
+export function GearPicker({ value, onChange, showCount }: { value: HomeGear[]; onChange: (v: HomeGear[]) => void; showCount?: boolean }) {
   return (
-    <div className="gear-grid" role="group" aria-label={t('ob.gearTitle')}>
-      {HOME_GEAR.map((g) => {
-        const on = value.includes(g);
-        const sub = g === 'none' || g === 'barbell' || g === 'other' ? t(`gear.${g}Sub`) : null;
-        return (
-          <button
-            key={g}
-            type="button"
-            role="checkbox"
-            aria-checked={on}
-            className={`gear-tile ${on ? 'is-on' : ''} ${g === 'none' ? 'is-wide' : ''}`}
-            onClick={() => onChange(toggleGear(value, g))}
-          >
-            <span className="gear-icon">
-              <Icon name={GEAR_ICON[g]} size={20} stroke={2.1} />
-            </span>
-            <span className="gear-main">
-              <strong>{gearLabel(g)}</strong>
-              {sub && <span>{sub}</span>}
-            </span>
-            <span className="gear-check">{on && <Icon name="check" size={12} stroke={3.4} />}</span>
-          </button>
-        );
-      })}
-    </div>
+    <>
+      {showCount && (
+        <p className={`gear-count ${value.length ? '' : 'is-empty'}`} aria-live="polite">
+          {value.length ? t('ob.gearCount', { n: value.length }) : t('ob.gearNone')}
+        </p>
+      )}
+      <div className="gear-grid" role="group" aria-label={t('ob.gearTitle')}>
+        {HOME_GEAR.map((g) => {
+          const on = value.includes(g);
+          const sub = g === 'none' || g === 'barbell' || g === 'plates' || g === 'other' ? t(`gear.${g}Sub`) : null;
+          return (
+            <button
+              key={g}
+              type="button"
+              role="checkbox"
+              aria-checked={on}
+              className={`gear-tile ${on ? 'is-on' : ''} ${g === 'none' || g === 'other' ? 'is-wide' : ''}`}
+              onClick={() => onChange(toggleGear(value, g))}
+            >
+              <span className="gear-icon">
+                <Icon name={GEAR_ICON[g]} size={20} stroke={2.1} />
+              </span>
+              <span className="gear-main">
+                <strong>{gearLabel(g)}</strong>
+                {sub && <span>{sub}</span>}
+              </span>
+              <span className="gear-check">{on && <Icon name="check" size={12} stroke={3.4} />}</span>
+            </button>
+          );
+        })}
+      </div>
+    </>
   );
 }
 
@@ -135,8 +148,8 @@ export function PrefsSheets() {
     close();
     void afterChange();
   };
+  // An empty selection is valid: it means bodyweight only.
   const saveGear = () => {
-    if (!gear.length) return;
     update({ homeGear: gear });
     close();
     void afterChange();
@@ -158,10 +171,10 @@ export function PrefsSheets() {
         onClose={close}
         title={t('prefs.gear')}
         left={<button className="nav-btn" onClick={close}>{t('common.cancel')}</button>}
-        right={<button className="nav-btn is-strong" onClick={saveGear} disabled={!gear.length}>{t('common.save')}</button>}
+        right={<button className="nav-btn is-strong" onClick={saveGear}>{t('common.save')}</button>}
       >
         <p className="muted prefs-hint">{t('ob.gearSub')}</p>
-        <GearPicker value={gear} onChange={setGear} />
+        <GearPicker value={gear} onChange={setGear} showCount />
       </Sheet>
       <Sheet
         open={which === 'level'}
@@ -179,7 +192,64 @@ export function PrefsSheets() {
           }}
         />
       </Sheet>
+      <GoalSheets which={which} close={close} />
       <ConflictsSheet />
+    </>
+  );
+}
+
+/** Change goals: they live in the nutrition profile, so calories follow straight away. */
+export function setGoals(primary: FitnessGoal, secondary: FitnessGoal | null) {
+  const { nutrition, saveNutrition } = useData.getState();
+  if (!nutrition) return;
+  const { updatedAt: _u, ...profile } = nutrition;
+  const kept = fitSecondary(primary, secondary);
+  saveNutrition({ ...profile, goal: primary, secondaryGoal: kept });
+  if (secondary && !kept) toast(t('goals.cleared', { goal: t(`goal.${secondary}`) }));
+  else toast(t('goals.updated'), 'success');
+}
+
+/** Primary and secondary goal sheets (Settings → Fitness Goals). */
+function GoalSheets({ which, close }: { which: string | null; close: () => void }) {
+  const nutrition = useData((s) => s.nutrition);
+  if (!nutrition) return null;
+  const primary = nutrition.goal;
+  const secondary = fitSecondary(primary, nutrition.secondaryGoal);
+  const age = ageFromBirthYear(nutrition.birthYear);
+  const done = <button className="nav-btn is-strong" onClick={close}>{t('common.done')}</button>;
+  return (
+    <>
+      <Sheet open={which === 'goal'} onClose={close} title={t('goals.primary')} right={done}>
+        <p className="muted prefs-hint">{t('goals.primaryHint')}</p>
+        <GoalPicker
+          value={primary}
+          onChange={(g) => {
+            if (g !== primary) setGoals(g, secondary);
+            close();
+          }}
+        />
+        <MinorNote age={age} />
+      </Sheet>
+      <Sheet open={which === 'goal2'} onClose={close} title={t('goals.secondary')} right={done}>
+        <p className="muted prefs-hint">{t('goals.secondaryHint', { goal: t(`goal.${primary}`) })}</p>
+        <div className="goal-primary">
+          <span className="choice-icon">
+            <Icon name={GOAL_ICON[primary]} size={17} stroke={2.4} />
+          </span>
+          <span>
+            <small>{t('goals.primary')}</small>
+            <strong>{t(`goal.${primary}`)}</strong>
+          </span>
+        </div>
+        <SecondaryGoalPicker
+          primary={primary}
+          value={secondary}
+          onChange={(g) => {
+            if (g !== secondary) setGoals(primary, g);
+            close();
+          }}
+        />
+      </Sheet>
     </>
   );
 }

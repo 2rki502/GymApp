@@ -98,7 +98,8 @@ export function gearFor(id: string, equipment: string[]): GearInfo {
       if (gear === undefined) throw new Error(`Unknown equipment "${item}" on ${id}: add it to data/gear.ts`);
       // "Barbell" + "Squat rack" is one requirement, not two.
       if (gear && !requires.some((g) => g.join() === gear.join())) requires.push(gear);
-      if (item === 'None (optional weight)') optional = ['dumbbells', 'kettlebells'];
+      if (item === 'None (optional weight)') optional.push('dumbbells', 'kettlebells', 'plates');
+      if (item === 'Mat') optional.push('mat');
     }
   }
   // Possible at home when every requirement can be met by something you can own.

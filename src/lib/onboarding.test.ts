@@ -11,7 +11,7 @@ const PREFS = ['place', 'gear', 'level'];
 
 describe('onboarding steps', () => {
   it('asks a new user every question: goal, where they train, then the split it shapes', () => {
-    expect(onboardingSteps(state({}))).toEqual(['goal', ...PREFS, 'split', 'about', 'body', 'activity', 'result']);
+    expect(onboardingSteps(state({}))).toEqual(['goal', 'goal2', ...PREFS, 'split', 'about', 'body', 'activity', 'result']);
   });
 
   it('asks only for the split when nutrition and workout preferences are set up', () => {
@@ -31,6 +31,6 @@ describe('onboarding steps', () => {
   });
 
   it('still asks the nutrition questions, without the split, when only nutrition is missing', () => {
-    expect(onboardingSteps(state({ place: 'gym', activeSplitId: 's1', splits: ['s1'] }))).toEqual(['goal', 'about', 'body', 'activity', 'result']);
+    expect(onboardingSteps(state({ place: 'gym', activeSplitId: 's1', splits: ['s1'] }))).toEqual(['goal', 'goal2', 'about', 'body', 'activity', 'result']);
   });
 });

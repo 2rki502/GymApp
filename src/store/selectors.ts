@@ -3,8 +3,10 @@ import { EXERCISES } from '@/data/exercises';
 import { localizeExercise } from '@/data/localize';
 import { toLocalDate, weekdayIndex } from '@/domain/dates';
 import { isCompatible, prefsOf, routineConflicts, type TrainingPrefs } from '@/domain/compat';
+import { fitSecondary } from '@/domain/goals';
+import { ageFromBirthYear } from '@/domain/nutrition';
 import { computePRs } from '@/domain/metrics';
-import type { Exercise, ID, Routine, Workout } from '@/domain/types';
+import type { Exercise, ID, NutritionProfile, Routine, Workout } from '@/domain/types';
 import { t } from '@/i18n';
 import { useData } from './useData';
 
@@ -47,12 +49,25 @@ export function useAllExercises(): Exercise[] {
   return useMemo(() => [...EXERCISES.map(localizeExercise), ...custom], [custom]);
 }
 
-/** Where the user trains, their home gear and experience (null until onboarding sets them). */
+/** Primary/secondary goals and age from the nutrition profile (null until set). */
+function goalExtras(n: NutritionProfile | null) {
+  if (!n) return { goals: null, age: null };
+  return { goals: { primary: n.goal, secondary: fitSecondary(n.goal, n.secondaryGoal) }, age: ageFromBirthYear(n.birthYear) };
+}
+
+/**
+ * Everything recommendations are tailored to: where the user trains, home gear, experience,
+ * goals and age (null until onboarding sets where they train).
+ */
 export function useTrainingPrefs(): TrainingPrefs | null {
   const place = useData((s) => s.settings.workoutPlace);
   const gear = useData((s) => s.settings.homeGear);
   const level = useData((s) => s.settings.experience);
-  return useMemo(() => prefsOf({ workoutPlace: place, homeGear: gear, experience: level }), [place, gear, level]);
+  const nutrition = useData((s) => s.nutrition);
+  return useMemo(
+    () => prefsOf({ workoutPlace: place, homeGear: gear, experience: level }, goalExtras(nutrition)),
+    [place, gear, level, nutrition],
+  );
 }
 
 /** Library + custom exercises that fit the user's preferences. */
@@ -73,9 +88,9 @@ export function useRoutineConflicts() {
 
 /** The same check outside React, from the latest saved state (after a preference change). */
 export function conflictsNow() {
-  const { customExercises, routines, settings } = useData.getState();
+  const { customExercises, routines, settings, nutrition } = useData.getState();
   const all = [...EXERCISES.map(localizeExercise), ...customExercises];
-  return routineConflicts(routines, makeLookup(customExercises), all, prefsOf(settings));
+  return routineConflicts(routines, makeLookup(customExercises), all, prefsOf(settings, goalExtras(nutrition)));
 }
 
 /** PR events and all-time bests, recomputed only when history changes. */

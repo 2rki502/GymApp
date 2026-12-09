@@ -1,8 +1,9 @@
 import { t } from '@/i18n';
 import { GOALS } from '@/domain/nutrition';
 import { HOME_GEAR, LEVELS, PLACES } from '@/domain/compat';
-import type { Level, NutritionProfile, Settings, WorkoutPlace } from '@/domain/types';
-import { defaultSettings, SCHEMA_VERSION, type DataState } from '@/store/useData';
+import { fitSecondary } from '@/domain/goals';
+import type { FitnessGoal, Level, NutritionProfile, Settings, WorkoutPlace } from '@/domain/types';
+import { defaultSettings, migrateData, SCHEMA_VERSION, type DataState } from '@/store/useData';
 
 export type BackupData = Omit<DataState, 'session' | 'rest'>;
 
@@ -45,7 +46,7 @@ export function parseBackup(text: string): BackupData {
       throw new Error(t('backup.badWorkout'));
     }
   }
-  const settings = { ...defaultSettings(), ...(isObj(d.settings) ? (d.settings as object) : {}) };
+  const settings = { ...defaultSettings(), ...(isObj(d.settings) ? migrateData({ settings: d.settings as Partial<Settings> }, raw.version).settings : {}) };
   return {
     // Workout preferences from an unknown or older app version are dropped: the user is asked again.
     settings: { ...settings, ...cleanPrefs(settings) },
@@ -58,7 +59,7 @@ export function parseBackup(text: string): BackupData {
     photos: [],
     customExercises: (d.customExercises as BackupData['customExercises']) ?? [],
     // Older backups have no nutrition data: the user is offered onboarding again.
-    nutrition: validProfile(d.nutrition) ? d.nutrition : null,
+    nutrition: validProfile(d.nutrition) ? cleanGoals(d.nutrition) : null,
     nutritionSkipped: d.nutritionSkipped === true,
     foodLog: ((d.foodLog as unknown[] | undefined) ?? []).filter(validFood) as BackupData['foodLog'],
   };
@@ -77,6 +78,11 @@ const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFin
 function validProfile(v: unknown): v is NutritionProfile {
   return isObj(v) && GOALS.includes(v.goal as NutritionProfile['goal']) && isNum(v.birthYear) && isNum(v.heightCm) && isNum(v.weightKg)
     && (v.sex === 'male' || v.sex === 'female') && typeof v.activity === 'string';
+}
+
+/** Keep a secondary goal only when it is a known goal that combines with the primary one. */
+function cleanGoals(p: NutritionProfile): NutritionProfile {
+  return { ...p, secondaryGoal: fitSecondary(p.goal, GOALS.includes(p.secondaryGoal as FitnessGoal) ? p.secondaryGoal : null) };
 }
 
 function validFood(v: unknown): boolean {

@@ -12,9 +12,10 @@ import { prLabel } from '@/features/session/Session';
 import { formatPR } from '@/features/progress/ProgressScreen';
 import { WeightSheet } from '@/features/progress/BodyTab';
 import { calorieTone, TONE_COLOR } from '@/features/nutrition/NutritionScreen';
-import { MACROS, MacroBar, useTargets } from '@/features/nutrition/parts';
+import { GOAL_ICON, MACROS, MacroBar, useTargets } from '@/features/nutrition/parts';
 import { ExerciseAnimation, ExerciseThumb } from '@/features/library/figure/Figure';
 import { discoverExercises } from '@/domain/compat';
+import { focusStat, type FocusStat } from '@/domain/focus';
 import { gearSummary, levelName, PLACE_ICON, placeLabel } from '@/features/prefs/Prefs';
 import { signed, t } from '@/i18n';
 import { navigate } from '@/lib/router';
@@ -48,6 +49,7 @@ export function HomeScreen() {
     >
       {!hasHistory && routines.length === 0 && <Welcome />}
       <TodayCard />
+      <FocusCard />
       <NutritionCard />
       <WeekCard />
       <div className="home-tiles">
@@ -212,7 +214,7 @@ function NutritionCard() {
     );
   }
   const remaining = targets.calories - eaten.kcal;
-  const tone = calorieTone(profile.goal, eaten.kcal, targets.calories);
+  const tone = calorieTone(targets, eaten.kcal);
   return (
     <button className="card card-tappable nut-home" onClick={() => navigate('/nutrition')}>
       <Ring
@@ -364,6 +366,86 @@ const goOverview = () => {
 };
 
 /** Exercises to try today, picked for where the user trains, their equipment and level. */
+/**
+ * Progress towards the user's goals: the primary goal's number leads, the secondary goal's
+ * sits underneath. Weight goals follow the weigh-ins, Build Muscle the weekly sets,
+ * Improve Fitness how often they train (and the conditioning finishers done).
+ */
+function FocusCard() {
+  const prefs = useTrainingPrefs();
+  const workouts = useData((s) => s.workouts);
+  const weights = useData((s) => s.bodyWeights);
+  const weeklyGoal = useData((s) => s.settings.weeklyGoal);
+  const units = useData((s) => s.settings.units);
+  const lookup = useExerciseLookup();
+  const goals = prefs?.goals ?? null;
+  const stats = useMemo(() => {
+    if (!goals) return [];
+    const isConditioning = (id: string) => {
+      const e = lookup(id);
+      return e.primary.includes('cardio') || e.secondary.includes('cardio');
+    };
+    const data = { workouts, weights, weeklyGoal };
+    const list = [focusStat(goals.primary, data, isConditioning)];
+    if (goals.secondary) list.push(focusStat(goals.secondary, data, isConditioning));
+    return list;
+  }, [goals, workouts, weights, weeklyGoal, lookup]);
+  if (!goals || !stats.length) return null;
+
+  const describe = (st: FocusStat): { label: string; value: string; sub: string | null } => {
+    if (st.kind === 'weight') {
+      const value =
+        st.changeKg === null
+          ? t('focus.weightEmpty')
+          : t('focus.weight', { change: `${signed(toDisplayWeight(st.changeKg, units), (v) => fmtNumber(v, 1))} ${weightUnit(units)}` });
+      return { label: t('focus.weightLabel'), value, sub: null };
+    }
+    if (st.kind === 'volume') {
+      if (st.status === 'empty') return { label: t('focus.volumeLabel'), value: t('focus.volumeEmpty'), sub: null };
+      return { label: t('focus.volumeLabel'), value: t('n.sets', { n: st.sets }), sub: t('focus.volumeVs', { n: st.previous }) };
+    }
+    if (st.status === 'empty') return { label: t('focus.fitnessLabel'), value: t('focus.fitnessEmpty'), sub: null };
+    return {
+      label: t('focus.fitnessLabel'),
+      value: t('focus.workouts', { n: st.workouts, goal: st.target }),
+      sub: st.conditioning ? t('focus.conditioning', { n: st.conditioning }) : null,
+    };
+  };
+  const open = (st: FocusStat) => {
+    useUI.getState().set({ progressTab: st.kind === 'weight' ? 'body' : 'overview' });
+    navigate('/progress');
+  };
+
+  return (
+    <section className="card focus-card" aria-label={t('focus.title')}>
+      <div className="focus-head">
+        <span className="eyebrow">{t('focus.title')}</span>
+        <button className="focus-change" onClick={() => useUI.getState().set({ prefsSheet: 'goal' })}>
+          {t('lib.change')}
+        </button>
+      </div>
+      {stats.map((st, i) => {
+        const d = describe(st);
+        return (
+          <button key={st.goal} className={`focus-row ${i === 0 ? 'is-primary' : 'is-secondary'}`} onClick={() => open(st)}>
+            <span className="focus-icon">
+              <Icon name={GOAL_ICON[st.goal]} size={i === 0 ? 20 : 16} stroke={2.3} />
+            </span>
+            <span className="focus-main">
+              <span className="focus-goal">
+                {t(`goal.${st.goal}`)} · <em>{t(i === 0 ? 'goal.primary' : 'goal.secondary')}</em>
+              </span>
+              <strong>{d.value}</strong>
+              <span className="focus-sub">{d.sub ? `${d.label} · ${d.sub}` : d.label}</span>
+            </span>
+            {st.status !== 'empty' && <span className={`focus-status is-${st.status}`}>{t(`focus.${st.status}`)}</span>}
+          </button>
+        );
+      })}
+    </section>
+  );
+}
+
 function Discover() {
   const prefs = useTrainingPrefs();
   const all = useAllExercises();

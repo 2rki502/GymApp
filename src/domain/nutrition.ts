@@ -9,9 +9,10 @@
  *  4. Protein from body weight (g per kg), fat as a share of calories, carbohydrate
  *     from the calories that remain.
  */
-import type { ActivityLevel, FoodEntry, LocalDate, Meal, NutritionGoal, NutritionProfile, Sex } from './types';
+import { calorieAdjust, fatShare, fitSecondary, proteinPerKg } from './goals';
+import type { ActivityLevel, FitnessGoal, FoodEntry, LocalDate, Meal, NutritionGoal, NutritionProfile, Sex } from './types';
 
-export const GOALS: NutritionGoal[] = ['lose', 'muscle', 'maintain', 'gain'];
+export { FAT_SHARE, GOAL_ADJUST, GOALS, PROTEIN_PER_KG } from './goals';
 export const ACTIVITY_LEVELS: ActivityLevel[] = ['sedentary', 'light', 'moderate', 'very'];
 export const MEALS: Meal[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 
@@ -20,30 +21,6 @@ export const ACTIVITY_FACTOR: Record<ActivityLevel, number> = {
   light: 1.375,
   moderate: 1.55,
   very: 1.725,
-};
-
-/** Calorie change relative to maintenance. */
-export const GOAL_ADJUST: Record<NutritionGoal, number> = {
-  lose: -0.2,
-  muscle: 0.1,
-  maintain: 0,
-  gain: 0.15,
-};
-
-/** Protein in grams per kg of body weight. */
-export const PROTEIN_PER_KG: Record<NutritionGoal, number> = {
-  lose: 2.0,
-  muscle: 2.0,
-  maintain: 1.6,
-  gain: 1.8,
-};
-
-/** Share of calories from fat. */
-export const FAT_SHARE: Record<NutritionGoal, number> = {
-  lose: 0.25,
-  muscle: 0.25,
-  maintain: 0.3,
-  gain: 0.3,
 };
 
 /** Commonly used lower limits for unsupervised dieting. */
@@ -59,6 +36,8 @@ export const LIMITS = {
 
 export interface TargetInput {
   goal: NutritionGoal;
+  /** Optional secondary goal: it nudges macros and, if it is a weight goal, the calorie direction. */
+  secondary?: FitnessGoal | null;
   sex: Sex;
   age: number;
   heightCm: number;
@@ -96,8 +75,9 @@ export function calcTargets(p: TargetInput): Targets {
   const rest = bmr(p.sex, p.weightKg, p.heightCm, p.age);
   const tdee = rest * ACTIVITY_FACTOR[p.activity];
 
-  // Under-18s are still growing: never prescribe a deficit.
-  const adjust = p.goal === 'lose' && p.age < 18 ? 0 : GOAL_ADJUST[p.goal];
+  // The primary goal leads; under-18s are still growing and never get a deficit (see goals.ts).
+  const goals = { primary: p.goal, secondary: fitSecondary(p.goal, p.secondary) };
+  const adjust = calorieAdjust(goals, p.age);
   let kcal = tdee * (1 + adjust);
   // A deficit never goes below the safe minimum (or above maintenance, for small bodies).
   if (adjust < 0) kcal = Math.min(tdee, Math.max(kcal, MIN_CALORIES[p.sex]));
@@ -107,9 +87,9 @@ export function calcTargets(p: TargetInput): Targets {
   const hm = p.heightCm / 100;
   const refWeight = Math.min(p.weightKg, 30 * hm * hm);
   // Protein stays within 35% of calories so there is always room for fat and carbohydrate.
-  const proteinG = Math.min(PROTEIN_PER_KG[p.goal] * refWeight, (0.35 * calories) / KCAL_PER_G.protein);
+  const proteinG = Math.min(proteinPerKg(goals) * refWeight, (0.35 * calories) / KCAL_PER_G.protein);
   const protein = roundTo(proteinG, 5);
-  const fat = roundTo((FAT_SHARE[p.goal] * calories) / KCAL_PER_G.fat, 5);
+  const fat = roundTo((fatShare(goals) * calories) / KCAL_PER_G.fat, 5);
   const carbs = Math.max(0, roundTo((calories - protein * KCAL_PER_G.protein - fat * KCAL_PER_G.fat) / KCAL_PER_G.carbs, 5));
 
   return { bmr: Math.round(rest), tdee: roundTo(tdee, 10), calories, protein, carbs, fat };
@@ -121,6 +101,7 @@ export const ageFromBirthYear = (birthYear: number, now = new Date()) => now.get
 export function profileTargets(profile: NutritionProfile, latestWeightKg?: number | null, now = new Date()): Targets {
   return calcTargets({
     goal: profile.goal,
+    secondary: profile.secondaryGoal ?? null,
     sex: profile.sex,
     age: ageFromBirthYear(profile.birthYear, now),
     heightCm: profile.heightCm,

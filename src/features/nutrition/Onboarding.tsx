@@ -13,7 +13,9 @@ import { useData } from '@/store/useData';
 import { Segmented } from '@/ui/controls';
 import { actionSheet, toast } from '@/ui/dialogs';
 import { Icon } from '@/ui/Icon';
-import { AboutFields, ActivityPicker, BodyFields, GoalPicker, goalTip, TargetSummary } from './parts';
+import { AboutFields, ActivityPicker, BodyFields, GOAL_ICON, GoalPicker, goalsOf, goalTip, MinorNote, SecondaryGoalPicker, TargetSummary } from './parts';
+import { fitSecondary } from '@/domain/goals';
+import { parseDecimal } from '@/domain/units';
 import { checkAbout, checkBody, convertDraft, initialDraft, parseDraft, savePlan, type PlanDraft } from './planForm';
 import './nutrition.css';
 
@@ -26,7 +28,17 @@ import './nutrition.css';
 export function Onboarding({ steps: allSteps }: { steps: OnboardingStep[] }) {
   const units = useData((s) => s.settings.units);
   const language = useData((s) => s.settings.language);
-  const saved = useData((s) => s.settings);
+  const settings = useData((s) => s.settings);
+  const nutrition = useData((s) => s.nutrition);
+  // Goals and age already saved (when only some questions are being asked).
+  const saved = useMemo(
+    () => ({
+      ...settings,
+      goals: nutrition ? goalsOf(nutrition.goal, nutrition.secondaryGoal) : null,
+      age: nutrition ? new Date().getFullYear() - nutrition.birthYear : null,
+    }),
+    [settings, nutrition],
+  );
   const updateSettings = useData((s) => s.updateSettings);
   const [step, setStep] = useState(0);
   const [draft, setDraft] = useState<PlanDraft>(initialDraft);
@@ -41,12 +53,16 @@ export function Onboarding({ steps: allSteps }: { steps: OnboardingStep[] }) {
   // The training plan: which program was picked, and the actual week (Monday-first) it maps to.
   const [presetId, setPresetId] = useState<string | null>(null);
   const [week, setWeek] = useState<(string | null)[]>(EMPTY_WEEK);
+  // Goals shape the programs too (reps, rest, cardio), with the primary goal leading.
+  const goals = draft.goal ? goalsOf(draft.goal, draft.secondary) : saved.goals;
+  const age = parseDecimal(draft.age) ?? saved.age;
   const presets = useMemo(() => {
-    const list = programsFor({ env, gear, level });
-    // The program that suits this experience level goes first.
-    const best = recommendedProgramId(level);
+    const list = programsFor({ env, gear, level, goals, age });
+    // The program that suits this experience level and these goals goes first.
+    const best = recommendedProgramId(level, goals);
     return [...list.filter((p) => p.id.startsWith(best)), ...list.filter((p) => !p.id.startsWith(best))];
-  }, [env, gear, level]);
+    // Keyed on the goal values, not the object (it is rebuilt every render).
+  }, [env, gear, level, goals?.primary, goals?.secondary, age]);
   const recommended = presets[0]?.id ?? null;
   const pickPlan = (id: string) => {
     setPresetId(id);
@@ -69,11 +85,12 @@ export function Onboarding({ steps: allSteps }: { steps: OnboardingStep[] }) {
 
   const canContinue =
     name === 'goal' ? draft.goal !== null
+    : name === 'goal2' ? true
     : name === 'about' ? draft.sex !== null && draft.age !== ''
     : name === 'body' ? draft.height !== '' && draft.weight !== ''
     : name === 'activity' ? draft.activity !== null
     : name === 'place' ? place !== null
-    : name === 'gear' ? gear.length > 0
+    : name === 'gear' ? true
     : name === 'level' ? level !== null
     : name === 'split' ? presetId !== null && trainingDayCount(week) > 0
     : targets !== null;
@@ -98,8 +115,8 @@ export function Onboarding({ steps: allSteps }: { steps: OnboardingStep[] }) {
     navigate('/');
   };
 
-  const title = { goal: 'ob.goalTitle', place: 'ob.placeTitle', gear: 'ob.gearTitle', level: 'ob.levelTitle', split: 'ob.splitTitle', about: 'ob.aboutTitle', body: 'ob.bodyTitle', activity: 'ob.activityTitle', result: 'ob.resultTitle' } as const;
-  const sub = { goal: 'ob.goalSub', place: 'ob.placeSub', gear: 'ob.gearSub', level: 'ob.levelSub', split: 'ob.splitSub', about: 'ob.aboutSub', body: 'ob.bodySub', activity: 'ob.activitySub', result: 'ob.resultSub' } as const;
+  const title = { goal: 'ob.goalTitle', goal2: 'ob.goal2Title', place: 'ob.placeTitle', gear: 'ob.gearTitle', level: 'ob.levelTitle', split: 'ob.splitTitle', about: 'ob.aboutTitle', body: 'ob.bodyTitle', activity: 'ob.activityTitle', result: 'ob.resultTitle' } as const;
+  const sub = { goal: 'ob.goalSub', goal2: 'ob.goal2Sub', place: 'ob.placeSub', gear: 'ob.gearSub', level: 'ob.levelSub', split: 'ob.splitSub', about: 'ob.aboutSub', body: 'ob.bodySub', activity: 'ob.activitySub', result: 'ob.resultSub' } as const;
 
   return (
     <div className="ob">
@@ -137,9 +154,23 @@ export function Onboarding({ steps: allSteps }: { steps: OnboardingStep[] }) {
           <h1>{t(title[name])}</h1>
           <p className="ob-sub">{t(sub[name])}</p>
 
-          {name === 'goal' && <GoalPicker value={draft.goal} onChange={(goal) => set({ goal })} />}
+          {name === 'goal' && <GoalPicker value={draft.goal} onChange={(goal) => set({ goal, secondary: fitSecondary(goal, draft.secondary) })} />}
+          {name === 'goal2' && draft.goal && (
+            <>
+              <div className="goal-primary">
+                <span className="choice-icon">
+                  <Icon name={GOAL_ICON[draft.goal]} size={17} stroke={2.4} />
+                </span>
+                <span>
+                  <small>{t('goals.primary')}</small>
+                  <strong>{t(`goal.${draft.goal}`)}</strong>
+                </span>
+              </div>
+              <SecondaryGoalPicker primary={draft.goal} value={draft.secondary} onChange={(secondary) => set({ secondary })} />
+            </>
+          )}
           {name === 'place' && <PlacePicker value={place} onChange={setPlace} />}
-          {name === 'gear' && <GearPicker value={gear} onChange={setGear} />}
+          {name === 'gear' && <GearPicker value={gear} onChange={setGear} showCount />}
           {name === 'level' && <LevelPicker value={level} onChange={setLevel} />}
           {name === 'split' && (
             <>
@@ -196,7 +227,8 @@ export function Onboarding({ steps: allSteps }: { steps: OnboardingStep[] }) {
           {name === 'activity' && <ActivityPicker value={draft.activity} onChange={(activity) => set({ activity })} />}
           {name === 'result' && targets && parsed?.ok && (
             <>
-              <TargetSummary targets={targets} goal={parsed.value.goal} />
+              <TargetSummary targets={targets} goals={goalsOf(parsed.value.goal, parsed.value.secondary)} />
+              <MinorNote age={parsed.value.age} />
               <p className="ob-tip">
                 <Icon name="bolt" size={16} /> {goalTip(parsed.value.goal)}
               </p>

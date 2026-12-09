@@ -19,12 +19,16 @@ export type Env = 'gym' | 'home';
 /** Where the user trains. */
 export type WorkoutPlace = 'gym' | 'home' | 'both';
 /** What the user can pick as home equipment in onboarding and Settings. */
-export type HomeGear = 'none' | 'dumbbells' | 'bench' | 'bands' | 'pullupBar' | 'kettlebells' | 'barbell' | 'other';
+/**
+ * Home equipment options. 'none' is "Bodyweight (no equipment required)": a training preference
+ * that combines freely with any equipment. An empty list also means bodyweight only.
+ */
+export type HomeGear = 'none' | 'dumbbells' | 'bands' | 'pullupBar' | 'kettlebells' | 'bench' | 'barbell' | 'plates' | 'mat' | 'other';
 /**
  * Equipment an exercise can require. Machines and cables exist only at a gym; everything
  * else can be owned at home. Household items (chair, table, wall, towel, mat) never count.
  */
-export type Gear = 'dumbbells' | 'kettlebells' | 'barbell' | 'bench' | 'bands' | 'pullupBar' | 'abWheel' | 'dipBars' | 'cable' | 'machine';
+export type Gear = 'dumbbells' | 'kettlebells' | 'barbell' | 'bench' | 'bands' | 'pullupBar' | 'abWheel' | 'dipBars' | 'plates' | 'mat' | 'cable' | 'machine';
 export type ExerciseGroup = GymGroup | HomeGroup | 'custom';
 
 /** Difficulty, shared by exercises and routine templates. */
@@ -187,7 +191,7 @@ export interface Settings {
   activeSplitId: ID | null;
   /** Where the user trains; null until answered in onboarding. */
   workoutPlace: WorkoutPlace | null;
-  /** Home equipment (only used when training at home). ['none'] = bodyweight only. */
+  /** Home equipment (only used when training at home). Empty or ['none'] = bodyweight only. */
   homeGear: HomeGear[];
   /** Training experience; null until answered. */
   experience: Level | null;
@@ -196,7 +200,9 @@ export interface Settings {
 
 // ─── Nutrition ───────────────────────────────────────────────────────────────
 
-export type NutritionGoal = 'lose' | 'muscle' | 'maintain' | 'gain';
+/** Fitness goals (see domain/goals.ts). The primary goal also drives the nutrition targets. */
+export type FitnessGoal = 'gain' | 'muscle' | 'fitness' | 'maintain' | 'lose';
+export type NutritionGoal = FitnessGoal;
 export type Sex = 'male' | 'female';
 export type ActivityLevel = 'sedentary' | 'light' | 'moderate' | 'very';
 
@@ -206,7 +212,10 @@ export type ActivityLevel = 'sedentary' | 'light' | 'moderate' | 'very';
  * or logging a new body weight updates them immediately.
  */
 export interface NutritionProfile {
+  /** Primary goal: required, the user's main priority. */
   goal: NutritionGoal;
+  /** Optional secondary goal that complements the primary one (absent on older saves). */
+  secondaryGoal?: FitnessGoal | null;
   sex: Sex;
   /** Stored instead of age so it stays correct over time. */
   birthYear: number;

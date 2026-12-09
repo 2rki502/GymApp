@@ -5,6 +5,7 @@ import { formatDuration, formatLongDate, formatMonth, weekdayIndex, weekdayLette
 import { workoutDurationSec, workoutSetCount } from '@/domain/metrics';
 import type { Routine, Workout } from '@/domain/types';
 import { startEmptyWorkout, startRoutine } from '@/features/session/actions';
+import { GOAL_ICON, goalsLabel } from '@/features/nutrition/parts';
 import { getLang, joinList, t } from '@/i18n';
 import { navigate } from '@/lib/router';
 import { sortedWorkouts, useExerciseLookup, usePRs, useRoutineConflicts, useTrainingPrefs } from '@/store/selectors';
@@ -261,7 +262,7 @@ function SplitsTab() {
   const prefs = useTrainingPrefs();
   // Programs are built for where the user trains and what they own (see data/plans.ts).
   const sets = useMemo(() => programSets(prefs), [prefs]);
-  const best = recommendedProgramId(prefs?.level ?? null);
+  const best = recommendedProgramId(prefs?.level ?? null, prefs?.goals ?? null);
   const today = weekdayIndex(new Date());
   const name = (id: string | null) => (id ? routines.find((r) => r.id === id)?.name ?? '—' : t('wk.rest'));
 
@@ -298,6 +299,13 @@ function SplitsTab() {
 
       <h2 className="wk-section">{t('wk.programTemplates')}</h2>
       <p className="muted wk-hint">{t('wk.programHint')}</p>
+      {prefs?.goals && (
+        <button className="plan-tuned" onClick={() => useUI.getState().set({ prefsSheet: 'goal' })}>
+          <Icon name={GOAL_ICON[prefs.goals.primary]} size={14} stroke={2.4} />
+          <span>{t('plan.tuned', { goals: goalsLabel(prefs.goals) })}</span>
+          <span className="plan-tuned-change">{t('lib.change')}</span>
+        </button>
+      )}
       {sets.map(({ env, programs }) => (
         <section key={env} className="env-fade">
           {sets.length > 1 && <h3 className="wk-subsection">{t(env === 'gym' ? 'plan.gymPrograms' : 'plan.homePrograms')}</h3>}
@@ -321,7 +329,7 @@ function SplitsTab() {
                 <div>
                   <strong>
                     {p.name}
-                    {p.id.startsWith(best) && prefs?.level && <em className="ob-rec">{t('plan.recommended')}</em>}
+                    {p.id.startsWith(best) && (prefs?.level || prefs?.goals) && <em className="ob-rec">{t('plan.recommended')}</em>}
                   </strong>
                   <span className="muted">{p.description}</span>
                 </div>

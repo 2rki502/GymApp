@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { addDays, formatLongDate, parseLocalDate, toLocalDate } from '@/domain/dates';
 import { calcTargets, entriesOn, kcalFromMacros, MEALS, mealForHour, recentFoods, sumIntake, type Intake, type Targets } from '@/domain/nutrition';
 import { uid } from '@/domain/id';
-import type { FoodEntry, LocalDate, Meal, NutritionGoal } from '@/domain/types';
+import type { FoodEntry, LocalDate, Meal } from '@/domain/types';
 import { fmtNumber, fmtWeight, parseDecimal } from '@/domain/units';
 import { t, type Key } from '@/i18n';
 import { useData } from '@/store/useData';
@@ -12,16 +12,21 @@ import { toast } from '@/ui/dialogs';
 import { Icon } from '@/ui/Icon';
 import { Screen, SectionTitle } from '@/ui/Screen';
 import { Sheet } from '@/ui/Sheet';
-import { AboutFields, ActivityPicker, BodyFields, GOAL_ICON, GoalPicker, goalTip, grams, kcal, MacroBar, MACROS, NumField, planLine, TargetSummary, useTargets } from './parts';
+import { AboutFields, ActivityPicker, BodyFields, GOAL_ICON, GoalPicker, goalsLabel, goalsOf, goalTip, grams, kcal, MacroBar, MACROS, NumField, planLine, SecondaryGoalPicker, TargetSummary, useTargets } from './parts';
+import { fitSecondary, type Goals } from '@/domain/goals';
 import { initialDraft, parseDraft, savePlan, type PlanDraft } from './planForm';
 import { FoodFinder, type FoodPrefill } from './FoodFinder';
 import './nutrition.css';
 
 
-/** How the calorie ring reads for each goal: a ceiling when cutting, a target to reach when building. */
-export function calorieTone(goal: NutritionGoal, consumed: number, target: number): 'normal' | 'over' | 'met' {
-  // Cutting and maintaining leave little headroom; a surplus goal tolerates more before it counts as over.
-  const ceiling = goal === 'lose' || goal === 'maintain' ? 1.05 : 1.15;
+/**
+ * How the calorie ring reads: a ceiling when the goals call for a deficit or maintenance,
+ * a target to reach when they call for a surplus.
+ */
+export function calorieTone(targets: Pick<Targets, 'calories' | 'tdee'>, consumed: number): 'normal' | 'over' | 'met' {
+  // Cutting and maintaining leave little headroom; a surplus tolerates more before it counts as over.
+  const target = targets.calories;
+  const ceiling = target > targets.tdee ? 1.15 : 1.05;
   if (consumed > target * ceiling) return 'over';
   if (consumed >= target * 0.95) return 'met';
   return 'normal';
@@ -49,10 +54,11 @@ export function NutritionScreen() {
       </Screen>
     );
   }
-  return <Dashboard goal={profile.goal} targets={targets} />;
+  return <Dashboard goals={goalsOf(profile.goal, profile.secondaryGoal)} targets={targets} />;
 }
 
-function Dashboard({ goal, targets }: { goal: NutritionGoal; targets: Targets }) {
+function Dashboard({ goals, targets }: { goals: Goals; targets: Targets }) {
+  const goal = goals.primary;
   const foodLog = useData((s) => s.foodLog);
   const today = toLocalDate();
   const [date, setDate] = useState<LocalDate>(today);
@@ -84,7 +90,7 @@ function Dashboard({ goal, targets }: { goal: NutritionGoal; targets: Targets })
         </button>
       </div>
 
-      <CalorieCard goal={goal} targets={targets} eaten={eaten} />
+      <CalorieCard goals={goals} targets={targets} eaten={eaten} />
 
       {/* The screen's main action, visible without scrolling (the corner + is easy to miss). */}
       <button className="btn btn-primary btn-block nut-add" onClick={() => setFinder(true)}>
@@ -154,7 +160,7 @@ function Dashboard({ goal, targets }: { goal: NutritionGoal; targets: Targets })
         })
       )}
 
-      <PlanGroup goal={goal} targets={targets} onEdit={() => setEditPlan(true)} />
+      <PlanGroup goals={goals} targets={targets} onEdit={() => setEditPlan(true)} />
 
       <FoodFinder open={finder} date={date} onClose={() => setFinder(false)} onManual={(prefill) => setFood({ prefill })} />
       <FoodSheet entry={food} date={date} onClose={() => setFood(null)} />
@@ -169,17 +175,17 @@ const MacroLine = ({ e }: { e: Intake }) => (
   </span>
 );
 
-function CalorieCard({ goal, targets, eaten }: { goal: NutritionGoal; targets: Targets; eaten: Intake }) {
+function CalorieCard({ goals, targets, eaten }: { goals: Goals; targets: Targets; eaten: Intake }) {
   const remaining = targets.calories - eaten.kcal;
   const over = remaining < 0;
-  const tone = calorieTone(goal, eaten.kcal, targets.calories);
+  const tone = calorieTone(targets, eaten.kcal);
   return (
     <div className={`card kcal-card tone-${tone}`}>
       <div className="kcal-goal">
         <span className="goal-chip">
-          <Icon name={GOAL_ICON[goal]} size={14} stroke={2.4} /> {t(`goal.${goal}`)}
+          <Icon name={GOAL_ICON[goals.primary]} size={14} stroke={2.4} /> {goalsLabel(goals)}
         </span>
-        <p>{planLine(goal, targets)}</p>
+        <p>{planLine(goals, targets)}</p>
       </div>
       <Ring
         value={eaten.kcal / targets.calories}
@@ -209,13 +215,19 @@ function CalorieCard({ goal, targets, eaten }: { goal: NutritionGoal; targets: T
   );
 }
 
-function PlanGroup({ goal, targets, onEdit }: { goal: NutritionGoal; targets: Targets; onEdit: () => void }) {
+function PlanGroup({ goals, targets, onEdit }: { goals: Goals; targets: Targets; onEdit: () => void }) {
   const profile = useData((s) => s.nutrition)!;
   const units = useData((s) => s.settings.units);
   const weight = useData((s) => s.bodyWeights[0]?.weight ?? profile.weightKg);
   return (
     <Group title={t('nut.plan')} footer={`${t('nut.weightNote')} ${t('nut.method')}`}>
-      <Row icon={GOAL_ICON[goal]} iconColor="#ff9f0a" label={t('nut.goal')} value={t(`goal.${goal}`)} />
+      <Row icon={GOAL_ICON[goals.primary]} iconColor="#ff9f0a" label={t('goals.primary')} value={t(`goal.${goals.primary}`)} />
+      <Row
+        icon={goals.secondary ? GOAL_ICON[goals.secondary] : 'plus'}
+        iconColor="#5e5ce6"
+        label={t('goals.secondary')}
+        value={goals.secondary ? t(`goal.${goals.secondary}`) : t('common.none')}
+      />
       <Row icon="bolt" iconColor="#34c759" label={t('nut.activity')} value={t(`act.${profile.activity}`)} />
       <Row icon="scale" iconColor="#0a84ff" label={t('nut.weight')} value={<span className="num">{fmtWeight(weight, units)}</span>} />
       <Row icon="flame" iconColor="#ff375f" label={t('nut.maintenance')} value={<span className="num">{kcal(targets.tdee)}</span>} />
@@ -423,10 +435,16 @@ function PlanSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
     >
       <div className="plan-preview">
         <div className="plan-preview-title">{t('nut.newTargets')}</div>
-        {parsed.ok ? <TargetSummary targets={calcTargets(parsed.value)} goal={parsed.value.goal} /> : <p className="plan-error">{parsed.error}</p>}
+        {parsed.ok ? <TargetSummary targets={calcTargets(parsed.value)} goals={goalsOf(parsed.value.goal, parsed.value.secondary)} /> : <p className="plan-error">{parsed.error}</p>}
       </div>
       <div className="plan-section">{t('nut.goal')}</div>
-      <GoalPicker value={draft.goal} onChange={(goal) => set({ goal })} />
+      <GoalPicker value={draft.goal} onChange={(goal) => set({ goal, secondary: fitSecondary(goal, draft.secondary) })} />
+      {draft.goal && (
+        <>
+          <div className="plan-section">{t('goals.secondary')}</div>
+          <SecondaryGoalPicker primary={draft.goal} value={draft.secondary} onChange={(secondary) => set({ secondary })} />
+        </>
+      )}
       <div className="plan-section">{t('nut.activity')}</div>
       <ActivityPicker value={draft.activity} onChange={(activity) => set({ activity })} />
       <div className="plan-section">{t('ob.bodyTitle')}</div>

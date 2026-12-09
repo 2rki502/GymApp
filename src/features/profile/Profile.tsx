@@ -4,6 +4,9 @@ import { formatClock, formatMonth } from '@/domain/dates';
 import { finished, workoutDurationSec, workoutSetCount } from '@/domain/metrics';
 import { fmtNumber, fromDisplayWeight, parseDecimal, toDisplayWeight, weightUnit } from '@/domain/units';
 import { gearSummary, levelName, PLACE_ICON, placeLabel } from '@/features/prefs/Prefs';
+import { GOAL_ICON } from '@/features/nutrition/parts';
+import { fitSecondary } from '@/domain/goals';
+import { toggleGear } from '@/domain/compat';
 import { LANGUAGES, t } from '@/i18n';
 import { Rich } from '@/i18n/Rich';
 import { downloadJSON, makeBackup, parseBackup } from '@/lib/backup';
@@ -25,6 +28,7 @@ const isStandalone = () =>
 
 export function ProfileScreen() {
   const state = useData();
+  const secondaryGoal = state.nutrition ? fitSecondary(state.nutrition.goal, state.nutrition.secondaryGoal) : null;
   const { settings, updateSettings, workouts, splits } = state;
   const units = settings.units;
   const fileRef = useRef<HTMLInputElement>(null);
@@ -186,6 +190,27 @@ export function ProfileScreen() {
         </Row>
       </Group>
 
+      <Group title={t('goals.title')} footer={state.nutrition ? t('goals.footer') : t('goals.needPlan')}>
+        <Row
+          icon={state.nutrition ? GOAL_ICON[state.nutrition.goal] : 'target'}
+          iconColor="#ff375f"
+          label={t('goals.primary')}
+          value={state.nutrition ? t(`goal.${state.nutrition.goal}`) : t('pf.notSet')}
+          chevron
+          onClick={() => (state.nutrition ? useUI.getState().set({ prefsSheet: 'goal' }) : navigate('/nutrition'))}
+        />
+        {state.nutrition && (
+          <Row
+            icon={secondaryGoal ? GOAL_ICON[secondaryGoal] : 'plus'}
+            iconColor="#30b0c7"
+            label={t('goals.secondary')}
+            value={secondaryGoal ? t(`goal.${secondaryGoal}`) : t('goals.add')}
+            chevron
+            onClick={() => useUI.getState().set({ prefsSheet: 'goal2' })}
+          />
+        )}
+      </Group>
+
       <Group title={t('prefs.title')} footer={t('prefs.footer')}>
         <Row
           icon={PLACE_ICON[settings.workoutPlace ?? 'both']}
@@ -204,6 +229,17 @@ export function ProfileScreen() {
             chevron
             onClick={() => useUI.getState().set({ prefsSheet: 'gear' })}
           />
+        )}
+        {settings.workoutPlace !== 'gym' && (
+          <Row icon="user" iconColor="#ff9f0a" label={t('prefs.bodyweight')} detail={t('prefs.bodyweightSub')}>
+            <Toggle
+              label={t('prefs.bodyweight')}
+              checked={settings.homeGear.includes('none')}
+              onChange={(v) => {
+                if (v !== settings.homeGear.includes('none')) updateSettings({ homeGear: toggleGear(settings.homeGear, 'none') });
+              }}
+            />
+          </Row>
         )}
         <Row
           icon="chart"

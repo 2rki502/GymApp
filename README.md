@@ -90,6 +90,25 @@ chips narrows any group to a body area (chest, back, shoulders, arms, legs, abs,
   `exerciseMeta.test.ts` checks that every exercise has metadata, an animation and Arabic text,
   that alternatives point to real exercises, and that the library covers every area and level.
 
+## Workout environments
+
+Onboarding asks where you train (Gym, Home or Both), your home equipment and your experience.
+They can be changed any time in Profile → **Workout Preferences**, and the whole app follows them.
+
+- **Classification** (`src/data/gear.ts`): each exercise's equipment list maps to the gear it needs,
+  giving every exercise `envs` (gym, home), `requires` and `optional`. Machines and cables exist
+  only at a gym; household items (chair, table, wall, towel) never count. A short list of home
+  versions (chair dip, towel curl, floor press…) is Home only. One entry per exercise, however many places it fits.
+- **One rule set** (`src/domain/compat.ts`): `isCompatible`, `availableIn`, `suggestAlternatives`,
+  `routineConflicts` and `discoverExercises`. The library (Gym and Home sections), search, the exercise
+  picker, alternatives, programs, home routines and Home's Discover row all use it.
+- **Programs** (`src/data/plans.ts`): Push/Pull/Legs, Upper/Lower and Full Body are written as movement
+  slots with exercises best first, and built for the gym or for your home gear. Beginners get one set
+  less and no advanced lifts when an easier option exists; the program for your level is marked Recommended.
+- **Changing preferences** never edits data. Routines with exercises that no longer fit are flagged in
+  Workouts and the routine editor, with suggested swaps you can tap; history, records and splits are untouched.
+- `src/data/compat.test.ts` checks the classification and every filtering, swap and program rule.
+
 ## Nutrition
 
 On first launch a short questionnaire sets personal daily calorie and macro targets (goal, gender,

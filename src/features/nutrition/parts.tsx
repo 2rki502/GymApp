@@ -41,7 +41,7 @@ export const goalTip = (goal: NutritionGoal) =>
   t(goal === 'lose' ? 'nut.tipLose' : goal === 'muscle' ? 'nut.tipMuscle' : goal === 'gain' ? 'nut.tipGain' : 'nut.tipMaintain');
 
 /** Large tappable options with an icon, title and description. */
-function ChoiceList<T extends string>({
+export function ChoiceList<T extends string>({
   options,
   value,
   onChange,

@@ -12,7 +12,19 @@ export type LocalDate = string;
 export type LibrarySection = 'gym' | 'home';
 
 export type GymGroup = 'chest' | 'back' | 'shoulders' | 'arms' | 'legs' | 'abs' | 'fullbody';
-export type HomeGroup = 'bodyweight' | 'dumbbell' | 'band' | 'noequipment';
+export type HomeGroup = 'bodyweight' | 'dumbbell' | 'barbell' | 'band' | 'noequipment';
+
+/** Where an exercise can be done. */
+export type Env = 'gym' | 'home';
+/** Where the user trains. */
+export type WorkoutPlace = 'gym' | 'home' | 'both';
+/** What the user can pick as home equipment in onboarding and Settings. */
+export type HomeGear = 'none' | 'dumbbells' | 'bench' | 'bands' | 'pullupBar' | 'kettlebells' | 'barbell' | 'other';
+/**
+ * Equipment an exercise can require. Machines and cables exist only at a gym; everything
+ * else can be owned at home. Household items (chair, table, wall, towel, mat) never count.
+ */
+export type Gear = 'dumbbells' | 'kettlebells' | 'barbell' | 'bench' | 'bands' | 'pullupBar' | 'abWheel' | 'dipBars' | 'cable' | 'machine';
 export type ExerciseGroup = GymGroup | HomeGroup | 'custom';
 
 /** Difficulty, shared by exercises and routine templates. */
@@ -58,6 +70,12 @@ export interface Exercise {
   homeGroup?: HomeGroup;
   /** Swaps when you lack the equipment or need it easier/harder, best first. */
   alternatives?: ID[];
+  /** Where it can be done (library exercises; custom exercises fit anywhere). */
+  envs?: Env[];
+  /** Equipment needed: every group must be met by one of its items. Empty = bodyweight. */
+  requires?: Gear[][];
+  /** Equipment that makes it harder or better but isn't needed. */
+  optional?: Gear[];
   custom?: boolean;
 }
 
@@ -167,6 +185,12 @@ export interface Settings {
   restSound: boolean;
   goalWeight: number | null; // kg
   activeSplitId: ID | null;
+  /** Where the user trains; null until answered in onboarding. */
+  workoutPlace: WorkoutPlace | null;
+  /** Home equipment (only used when training at home). ['none'] = bodyweight only. */
+  homeGear: HomeGear[];
+  /** Training experience; null until answered. */
+  experience: Level | null;
   createdAt: string;
 }
 

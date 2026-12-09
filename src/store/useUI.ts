@@ -11,6 +11,10 @@ interface UIState {
   librarySection: 'gym' | 'home';
   /** Exercise detail opened as a sheet from inside a live session */
   peekExercise: ID | null;
+  /** Workout preference sheet open from Settings, Library or Home */
+  prefsSheet: 'place' | 'gear' | 'level' | null;
+  /** Review of routine exercises that don't fit the current preferences */
+  conflictsOpen: boolean;
   set: (patch: Partial<Omit<UIState, 'set'>>) => void;
 }
 
@@ -21,5 +25,7 @@ export const useUI = create<UIState>((set) => ({
   progressTab: 'overview',
   librarySection: 'gym',
   peekExercise: null,
+  prefsSheet: null,
+  conflictsOpen: false,
   set: (patch) => set(patch),
 }));

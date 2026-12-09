@@ -1,16 +1,20 @@
 import { useMemo, useState } from 'react';
 import { EXERCISES, GYM_GROUPS, HOME_GROUP_LIST } from '@/data/exercises';
 import { groupLabel, levelLabel, localizeExercise, localizeTemplate, muscleLabel } from '@/data/localize';
-import { HOME_ROUTINES, type RoutineTemplate } from '@/data/templates';
-import type { ExerciseGroup, GymGroup, Level } from '@/domain/types';
+import { homeRoutinesFor } from '@/data/plans';
+import { availableIn, envsOf } from '@/domain/compat';
+import type { Env, Exercise, ExerciseGroup, GymGroup, Level } from '@/domain/types';
 import { matchesQuery } from '@/features/exercises/ExercisePicker';
+import { gearSummary, PLACE_ICON } from '@/features/prefs/Prefs';
 import { t } from '@/i18n';
 import { navigate } from '@/lib/router';
+import { useTrainingPrefs } from '@/store/selectors';
 import { useData } from '@/store/useData';
 import { useUI } from '@/store/useUI';
 import { Chips, EmptyState, Segmented } from '@/ui/controls';
 import { Icon } from '@/ui/Icon';
 import { Screen } from '@/ui/Screen';
+import type { RoutineTemplate } from '@/data/templates';
 import { ExerciseThumb } from './figure/Figure';
 import './library.css';
 
@@ -21,40 +25,68 @@ export const LEVELS: Level[] = ['Beginner', 'Intermediate', 'Advanced'];
 const levelRank = (l?: Level) => (l ? LEVELS.indexOf(l) : LEVELS.length);
 const byLevel = <T extends { level?: Level }>(items: T[]) => [...items].sort((a, b) => levelRank(a.level) - levelRank(b.level));
 
+/**
+ * The exercise library, shaped by where the user trains: Gym, Home, or both as two
+ * sections. Gym lists everything you can do at a gym (bodyweight and free weights too);
+ * Home lists what fits the user's home equipment. Each exercise appears once per section.
+ */
 export function LibraryScreen() {
-  const section = useUI((s) => s.librarySection);
+  const prefs = useTrainingPrefs();
+  const sections = envsOf(prefs?.place ?? 'both');
+  const stored = useUI((s) => s.librarySection);
+  const section: Env = sections.includes(stored) ? stored : sections[0];
   const setUI = useUI((s) => s.set);
   const custom = useData((s) => s.customExercises);
   const [group, setGroup] = useState<GroupFilter>('all');
   const [area, setArea] = useState<AreaFilter>('all');
   const [q, setQ] = useState('');
   const home = section === 'home';
+  // No preferences yet: Home shows everything you could do at home.
+  const gear = prefs ? prefs.gear : null;
 
-  const groups: GroupFilter[] = home ? ['routines', ...HOME_GROUP_LIST] : GYM_GROUPS;
+  const pool = useMemo(() => {
+    const lib = EXERCISES.map(localizeExercise).filter((e) =>
+      home ? !!e.homeGroup && (!gear || availableIn(e, 'home', gear)) : availableIn(e, 'gym', []),
+    );
+    return [...lib, ...custom];
+  }, [home, gear, custom]);
+
+  const groups: ExerciseGroup[] = home
+    ? HOME_GROUP_LIST.filter((g) => pool.some((e) => e.homeGroup === g))
+    : GYM_GROUPS.filter((g) => pool.some((e) => e.area === g));
+  const routines = useMemo(() => byLevel(homeRoutinesFor(gear)).map(localizeTemplate), [gear]);
   const chipOptions = [
     { value: 'all' as GroupFilter, label: t('lib.all') },
-    ...groups.map((g) => ({ value: g, label: g === 'routines' ? t('lib.routines') : groupLabel(g as ExerciseGroup) })),
-    ...(!home && custom.length ? [{ value: 'custom' as GroupFilter, label: t('lib.mine') }] : []),
+    ...(home && routines.length ? [{ value: 'routines' as GroupFilter, label: t('lib.routines') }] : []),
+    ...groups.map((g) => ({ value: g as GroupFilter, label: groupLabel(g) })),
+    ...(custom.length ? [{ value: 'custom' as GroupFilter, label: t('lib.mine') }] : []),
   ];
   // Home is organised by equipment first; this second row narrows it to a body area.
   const areaOptions = [{ value: 'all' as AreaFilter, label: t('lib.anyMuscle') }, ...GYM_GROUPS.map((g) => ({ value: g as AreaFilter, label: groupLabel(g) }))];
 
-  const list = useMemo(() => {
-    const lib = EXERCISES.map(localizeExercise);
-    // Home lists its own exercises plus gym exercises that only need home equipment.
-    const pool = home ? lib.filter((e) => e.homeGroup) : [...lib.filter((e) => e.section === 'gym'), ...custom];
-    return pool
-      .filter((e) => (group === 'all' ? true : group === 'custom' ? e.custom : home ? e.homeGroup === group : e.group === group))
-      .filter((e) => (home && area !== 'all' ? e.area === area : true))
-      .filter((e) => matchesQuery(e, q));
-  }, [home, group, area, q, custom]);
+  const inGroup = (e: Exercise, g: GroupFilter) =>
+    g === 'all' ? true : g === 'custom' ? !!e.custom : home ? e.homeGroup === g : e.area === g && !e.custom;
+  const list = useMemo(
+    () =>
+      pool
+        .filter((e) => inGroup(e, group))
+        .filter((e) => (home && area !== 'all' ? e.area === area : true))
+        .filter((e) => matchesQuery(e, q)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [pool, home, group, area, q],
+  );
 
-  const routines = useMemo(() => byLevel(HOME_ROUTINES).map(localizeTemplate), []);
-  const showRoutines = home && (group === 'all' || group === 'routines') && !q && area === 'all';
-  const sections = useMemo(() => {
-    if (home) return HOME_GROUP_LIST.map((g) => ({ g, items: byLevel(list.filter((e) => e.homeGroup === g)) })).filter((s) => s.items.length);
-    return [...GYM_GROUPS, 'custom' as const].map((g) => ({ g, items: list.filter((e) => e.group === g) })).filter((s) => s.items.length);
+  const showRoutines = home && routines.length > 0 && (group === 'all' || group === 'routines') && !q && area === 'all';
+  const sectionsList = useMemo(() => {
+    const keys: GroupFilter[] = [...(home ? HOME_GROUP_LIST : GYM_GROUPS), 'custom'];
+    return keys.map((g) => ({ g, items: byLevel(list.filter((e) => inGroup(e, g))) })).filter((x) => x.items.length);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [list, home]);
+  const switchTo = (v: Env) => {
+    setUI({ librarySection: v });
+    setGroup('all');
+    setArea('all');
+  };
 
   return (
     <Screen
@@ -62,27 +94,35 @@ export function LibraryScreen() {
       large
       header={
         <div className="lib-head">
-          <Segmented
-            value={section}
-            onChange={(v) => {
-              setUI({ librarySection: v });
-              setGroup('all');
-              setArea('all');
-            }}
-            options={[
-              { value: 'gym', label: t('lib.gym') },
-              { value: 'home', label: t('lib.home') },
-            ]}
-          />
+          {sections.length > 1 && (
+            <Segmented
+              value={section}
+              onChange={switchTo}
+              options={[
+                { value: 'gym', label: t('lib.gym') },
+                { value: 'home', label: t('lib.home') },
+              ]}
+            />
+          )}
           <div className="search">
             <Icon name="search" size={18} />
             <input type="search" placeholder={t('lib.search')} value={q} onChange={(e) => setQ(e.target.value)} enterKeyHint="search" />
           </div>
+          {prefs && (
+            <button className="env-line" onClick={() => setUI({ prefsSheet: home ? 'gear' : 'place' })}>
+              <Icon name={PLACE_ICON[section]} size={16} stroke={2.2} />
+              <span>
+                <strong>{home ? t('lib.home') : t('lib.gym')}</strong> · {home ? gearSummary(prefs.gear, 3) : t('lib.envGym')}
+              </span>
+              <em>{t('lib.change')}</em>
+            </button>
+          )}
           <Chips value={group} options={chipOptions} onChange={setGroup} />
           {home && group !== 'routines' && <Chips value={area} options={areaOptions} onChange={setArea} />}
         </div>
       }
     >
+      <div key={`${section}|${gear?.join() ?? ''}`} className="env-fade">
       {showRoutines && group === 'all' && (
         <section>
           <h2 className="lib-section">{t('lib.routines')}</h2>
@@ -110,10 +150,10 @@ export function LibraryScreen() {
         ))}
 
       {group !== 'routines' &&
-        sections.map(({ g, items }) => (
+        sectionsList.map(({ g, items }) => (
           <section key={g}>
             <h2 className="lib-section">
-              {groupLabel(g)} <span className="lib-count num">{items.length}</span>
+              {groupLabel(g as ExerciseGroup)} <span className="lib-count num">{items.length}</span>
             </h2>
             <div className="lib-grid">
               {items.map((e) => (
@@ -131,6 +171,7 @@ export function LibraryScreen() {
         ))}
 
       {group !== 'routines' && list.length === 0 && <EmptyState icon="search" title={t('lib.noMatch')} text={t('lib.noMatchText')} />}
+      </div>
     </Screen>
   );
 }

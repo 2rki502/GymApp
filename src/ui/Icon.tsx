@@ -4,6 +4,11 @@ import type { CSSProperties } from 'react';
 const PATHS = {
   home: 'M3.5 10.5 12 3.5l8.5 7V20a1 1 0 0 1-1 1h-5v-6h-5v6h-5a1 1 0 0 1-1-1z',
   dumbbell: 'M6.5 6.5v11M3.5 9v6M17.5 6.5v11M20.5 9v6M6.5 12h11',
+  barbell: 'M2 12h20M5.5 7v10M8.5 8.5v7M15.5 8.5v7M18.5 7v10',
+  kettlebell: 'M8.6 9.8 8 7.5a4 4 0 0 1 8 0l-.6 2.3M12 21a6 6 0 1 0 0-12 6 6 0 0 0 0 12z',
+  band: 'M3 16c2.5 0 3.5-8 6-8s3.5 8 6 8 3.5-8 6-8',
+  bench: 'M3 12h18M6 12v7M18 12v7M4 8h8',
+  pullupBar: 'M3 5h18M5.5 5v15M18.5 5v15M10 5v3.5M14 5v3.5',
   chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
   book: 'M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5zM4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5',
   user: 'M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM3.5 21a8.5 8.5 0 0 1 17 0',

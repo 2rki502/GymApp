@@ -370,3 +370,26 @@
   position: absolute;
   inset: -5px;
 }
+
+/* Discover: exercises picked for where you train */
+.home-env {
+  margin-bottom: 10px;
+}
+.discover-scroller {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 0 calc(-1 * var(--gutter));
+  padding: 0 var(--gutter) 2px;
+  scroll-snap-type: x mandatory;
+  scroll-padding: 0 var(--gutter);
+}
+.discover-scroller::-webkit-scrollbar {
+  display: none;
+}
+.discover-card {
+  flex: none;
+  width: 148px;
+  scroll-snap-align: start;
+}

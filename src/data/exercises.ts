@@ -1,5 +1,6 @@
-import type { Exercise, ExerciseGroup, ExerciseKind, GymGroup, HomeGroup, LibrarySection, Muscle } from '@/domain/types';
+import type { Exercise, ExerciseGroup, ExerciseKind, Gear, GymGroup, HomeGroup, LibrarySection, Muscle } from '@/domain/types';
 import { EXERCISE_META } from './exerciseMeta';
+import { gearFor } from './gear';
 import { EXERCISE_VIDEOS } from './videos';
 import { HOME_DEFS } from './exercises.home';
 
@@ -19,10 +20,20 @@ export type Def = [
 
 const HOME_GROUPS: ExerciseGroup[] = ['bodyweight', 'dumbbell', 'band', 'noequipment'];
 
+/** Home library group for a gym exercise you can also do at home, from the gear it needs. */
+function homeGroupFor(requires: Gear[][]): HomeGroup {
+  const flat = requires.flat();
+  if (flat.includes('barbell')) return 'barbell';
+  if (flat.includes('bands')) return 'band';
+  if (flat.includes('dumbbells') || flat.includes('kettlebells')) return 'dumbbell';
+  return 'bodyweight';
+}
+
 const build = ([id, name, group, kind, anim, primary, secondary, equipment, [sets, reps, restSec], instructions, mistakes]: Def): Exercise => {
   const home = HOME_GROUPS.includes(group);
   const meta = EXERCISE_META[id];
-  const homeGroup = home ? (group as HomeGroup) : meta?.home;
+  const gear = gearFor(id, equipment);
+  const homeGroup = home ? (group as HomeGroup) : gear.envs.includes('home') ? meta?.home ?? homeGroupFor(gear.requires) : undefined;
   return {
     id,
     name,
@@ -40,6 +51,9 @@ const build = ([id, name, group, kind, anim, primary, secondary, equipment, [set
     ...(meta ? { level: meta.level, alternatives: meta.alt } : {}),
     ...(home ? (meta?.area ? { area: meta.area } : {}) : { area: group as GymGroup }),
     ...(homeGroup ? { homeGroup } : {}),
+    envs: gear.envs,
+    requires: gear.requires,
+    optional: gear.optional,
   };
 };
 
@@ -510,13 +524,14 @@ export const GROUP_LABEL: Record<ExerciseGroup, string> = {
   abs: 'Abs',
   fullbody: 'Full Body',
   bodyweight: 'Bodyweight',
-  dumbbell: 'Dumbbell',
+  dumbbell: 'Dumbbell & Kettlebell',
+  barbell: 'Barbell',
   band: 'Resistance Band',
   noequipment: 'Cardio & HIIT',
   custom: 'Custom',
 };
 
 export const GYM_GROUPS: ExerciseGroup[] = ['chest', 'back', 'shoulders', 'arms', 'legs', 'abs', 'fullbody'];
-export const HOME_GROUP_LIST: ExerciseGroup[] = ['bodyweight', 'dumbbell', 'band', 'noequipment'];
+export const HOME_GROUP_LIST: HomeGroup[] = ['bodyweight', 'dumbbell', 'barbell', 'band', 'noequipment'];
 
 export const MUSCLE_LABEL = (m: string) => m.replace(/\b\w/g, (c) => c.toUpperCase());

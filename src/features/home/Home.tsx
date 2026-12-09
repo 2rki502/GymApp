@@ -13,10 +13,12 @@ import { formatPR } from '@/features/progress/ProgressScreen';
 import { WeightSheet } from '@/features/progress/BodyTab';
 import { calorieTone, TONE_COLOR } from '@/features/nutrition/NutritionScreen';
 import { MACROS, MacroBar, useTargets } from '@/features/nutrition/parts';
-import { ExerciseAnimation } from '@/features/library/figure/Figure';
+import { ExerciseAnimation, ExerciseThumb } from '@/features/library/figure/Figure';
+import { discoverExercises } from '@/domain/compat';
+import { gearSummary, levelName, PLACE_ICON, placeLabel } from '@/features/prefs/Prefs';
 import { signed, t } from '@/i18n';
 import { navigate } from '@/lib/router';
-import { useExerciseLookup, usePRs, useTodayPlan } from '@/store/selectors';
+import { useAllExercises, useExerciseLookup, usePRs, useTodayPlan, useTrainingPrefs } from '@/store/selectors';
 import { useData } from '@/store/useData';
 import { useUI } from '@/store/useUI';
 import { BarChart, Ring, Sparkline } from '@/ui/charts';
@@ -52,6 +54,7 @@ export function HomeScreen() {
         <BodyWeightTile />
         <StreakTile />
       </div>
+      <Discover />
       <RecentPRs />
       {hasHistory && <ProgressSummary />}
       {routines.length > 0 && <QuickStart />}
@@ -359,6 +362,55 @@ const goOverview = () => {
   useUI.getState().set({ progressTab: 'overview' });
   navigate('/progress');
 };
+
+/** Exercises to try today, picked for where the user trains, their equipment and level. */
+function Discover() {
+  const prefs = useTrainingPrefs();
+  const all = useAllExercises();
+  const workouts = useData((s) => s.workouts);
+  const day = toLocalDate(new Date());
+  const picks = useMemo(() => {
+    // Skip what was trained in the last four weeks so the suggestions stay new.
+    const since = toLocalDate(addDays(new Date(), -28));
+    const recent = new Set(workouts.filter((w) => toLocalDate(w.startedAt) >= since).flatMap((w) => w.exercises.map((e) => e.exerciseId)));
+    const seed = Number(day.replace(/-/g, ''));
+    return discoverExercises(all, prefs, recent, seed, 6);
+  }, [all, prefs, workouts, day]);
+  if (!prefs || !picks.length) return null;
+  const where = prefs.place === 'gym' ? placeLabel('gym') : prefs.place === 'home' ? `${placeLabel('home')} · ${gearSummary(prefs.gear, 1)}` : placeLabel('both');
+  return (
+    <>
+      <SectionTitle
+        action={
+          <button className="link" onClick={() => navigate('/library')}>
+            {t('home.seeAll')}
+          </button>
+        }
+      >
+        {t('home.discover')}
+      </SectionTitle>
+      <button className="env-line home-env" onClick={() => useUI.getState().set({ prefsSheet: 'place' })}>
+        <Icon name={PLACE_ICON[prefs.place]} size={16} stroke={2.2} />
+        <span>
+          {t('home.pickedFor', { where })}
+          {prefs.level ? ` · ${levelName(prefs.level)}` : ''}
+        </span>
+        <em>{t('lib.change')}</em>
+      </button>
+      <div className="discover-scroller env-fade" key={`${prefs.place}|${prefs.gear.join()}|${prefs.level}`}>
+        {picks.map((e) => (
+          <button key={e.id} className="lib-card discover-card" onClick={() => navigate(`/library/exercise/${e.id}`)}>
+            <span className="lib-art">
+              <ExerciseThumb anim={e.anim} video={e.video} fit="scene" />
+            </span>
+            <span className="lib-name">{e.name}</span>
+            <span className="lib-sub">{e.level ? levelName(e.level) : ''}</span>
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
 
 function RecentPRs() {
   const { events } = usePRs();

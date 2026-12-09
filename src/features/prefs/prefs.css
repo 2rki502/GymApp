@@ -1,0 +1,268 @@
+/* ─── Home equipment grid ─────────────────────────────────────────────────── */
+.gear-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.gear-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 96px;
+  padding: 12px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1.5px solid transparent;
+  text-align: start;
+  transition: border-color 0.2s, background 0.2s, transform 0.15s var(--ease-out);
+}
+.gear-tile.is-wide {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: center;
+  min-height: 0;
+}
+.sheet .gear-tile {
+  background: var(--surface-2);
+}
+.gear-tile:active {
+  transform: scale(0.97);
+}
+.gear-tile.is-on {
+  border-color: var(--accent-fg);
+  background: var(--accent-soft);
+}
+.gear-icon {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: var(--surface-3);
+  color: var(--text-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s, color 0.2s;
+}
+.gear-tile.is-on .gear-icon {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.gear-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding-inline-end: 22px;
+}
+.gear-main strong {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.gear-main span {
+  font-size: 13px;
+  color: var(--text-2);
+  line-height: 1.3;
+}
+.gear-check {
+  position: absolute;
+  top: 12px;
+  inset-inline-end: 12px;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  border: 1.5px solid var(--separator-strong);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.gear-tile.is-wide .gear-check {
+  top: 50%;
+  margin-top: -10px;
+}
+.gear-tile.is-on .gear-check {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.prefs-hint {
+  font-size: 15px;
+  margin: 0 4px 14px;
+}
+
+/* ─── Routine swap review ─────────────────────────────────────────────────── */
+.conflict-group {
+  margin-bottom: 18px;
+}
+.conflict-routine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-2);
+  margin: 0 4px 8px;
+}
+.conflict-routine i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--c, var(--accent));
+}
+.conflict-item {
+  background: var(--surface-2);
+  border-radius: var(--radius);
+  padding: 12px;
+  margin-bottom: 8px;
+}
+.conflict-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.conflict-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.conflict-main strong {
+  font-size: 16px;
+  font-weight: 600;
+}
+.conflict-why {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--orange);
+}
+.conflict-swaps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.swap-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+  transition: transform 0.15s var(--ease-out), background 0.2s;
+}
+.swap-chip:active {
+  transform: scale(0.96);
+  background: var(--accent-soft);
+}
+.swap-chip svg {
+  color: var(--accent-fg);
+}
+.conflict-none {
+  font-size: 13px;
+  margin: 8px 0 0;
+}
+
+/* ─── "Training at" line (Library, Home) ──────────────────────────────────── */
+.env-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 14px;
+  text-align: start;
+}
+.env-line svg:first-child {
+  flex: none;
+  color: var(--accent-fg);
+}
+.env-line span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.env-line strong {
+  color: var(--text);
+  font-weight: 600;
+}
+.env-line em {
+  flex: none;
+  font-style: normal;
+  color: var(--accent-fg);
+  font-weight: 500;
+}
+
+/* Content swaps in softly when the environment changes. */
+.env-fade {
+  animation: env-fade 0.28s var(--ease-out) both;
+}
+@keyframes env-fade {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .env-fade {
+    animation: none;
+  }
+}
+
+/* Small "fits / doesn't fit" notes */
+.compat-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--orange) 14%, transparent);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.35;
+}
+.compat-note svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--orange);
+}
+.compat-note button {
+  color: var(--accent-fg);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Onboarding split step: recommended badge and the gym/home plan switch for "Both" */
+.ob-rec {
+  display: inline-block;
+  margin-inline-start: 8px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  vertical-align: 2px;
+}
+.ob-plan-env {
+  margin-bottom: 14px;
+}

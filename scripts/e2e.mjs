@@ -85,13 +85,29 @@ await check('nutrition onboarding calculates personal targets', async () => {
   await page.getByText(/your main goal/).waitFor();
   await shot('onboarding-goal');
   await page.getByRole('radio', { name: /Lose Weight/ }).click();
+  await page.locator('.choice.is-on .choice-tag', { hasText: 'Primary' }).waitFor();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  // Optional secondary goal: conflicting weight goals are hidden; "No secondary goal" is the default.
+  await page.getByText('Add a secondary goal?').waitFor();
+  for (const hidden of [/Gain Weight/, /Maintain Weight/, /^Lose Weight/]) {
+    if (await page.getByRole('radio', { name: hidden }).count()) throw new Error(`conflicting goal offered: ${hidden}`);
+  }
+  if ((await page.getByRole('radio', { name: /No secondary goal/ }).getAttribute('aria-checked')) !== 'true') throw new Error('no secondary goal not preselected');
+  await page.getByRole('radio', { name: /Improve Fitness/ }).click();
+  await page.locator('.choice.is-on .choice-tag', { hasText: 'Secondary' }).waitFor();
+  await shot('onboarding-goal2');
   await page.getByRole('button', { name: 'Continue' }).click();
   // Where you train, then home equipment (asked because "Both" includes home), then experience.
   await page.getByText('Where do you prefer to work out?').waitFor();
   await page.getByRole('radio', { name: /Both/ }).click();
   await shot('onboarding-place');
   await page.getByRole('button', { name: 'Continue' }).click();
+  // Nothing selected is allowed (bodyweight only); bodyweight combines with any equipment.
+  await page.locator('.gear-count.is-empty').waitFor();
+  await page.getByRole('checkbox', { name: /Bodyweight/ }).click();
   for (const g of ['Dumbbells', 'Resistance bands', 'Pull-up bar']) await page.getByRole('checkbox', { name: g }).click();
+  if ((await page.getByRole('checkbox', { name: /Bodyweight/ }).getAttribute('aria-checked')) !== 'true') throw new Error('equipment cleared bodyweight');
+  await page.locator('.gear-count', { hasText: '4 selected' }).waitFor();
   await shot('onboarding-gear');
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('radio', { name: /Intermediate/ }).click();
@@ -116,9 +132,10 @@ await check('nutrition onboarding calculates personal targets', async () => {
   await page.getByRole('radio', { name: /Moderately active/ }).click();
   await shot('onboarding-activity');
   await page.getByRole('button', { name: 'Continue' }).click();
-  // Mifflin-St Jeor: 1780 kcal x 1.55 activity x 0.8 (lose) = 2,210 kcal; protein 2 g/kg = 160 g.
+  // Mifflin-St Jeor: 1780 kcal x 1.55 activity x 0.8 (lose, the primary goal) = 2,210 kcal.
+  // Protein blends 70% lose (2 g/kg) with 30% fitness (1.6 g/kg): 1.88 x 80 = 150 g.
   await page.locator('.targets-kcal').getByText('2,210').waitFor();
-  await page.locator('.targets-macros').getByText('160').waitFor();
+  await page.locator('.targets-macros').getByText('150').waitFor();
   await shot('onboarding-result');
   await page.getByRole('button', { name: 'Start Tracking' }).click();
   // Onboarding lands on Home with today's workout and the nutrition card.
@@ -143,13 +160,16 @@ await check('log food and see consumed and remaining', async () => {
   await page.getByText('Food added').waitFor();
   // 40x4 + 60x4 + 10x9 = 490 kcal eaten, 1,720 left.
   await page.locator('.kcal-big').getByText('1,720').waitFor();
-  await page.getByText('120 g left').waitFor();
+  await page.getByText('110 g left').waitFor();
   await shot('nutrition-logged');
 });
 
 await check('changing the goal recalculates targets', async () => {
   await page.getByRole('button', { name: /Edit Plan/ }).click();
-  await page.locator('.sheet').getByRole('radio', { name: /Build Muscle/ }).click();
+  // The sheet has a primary goal list and a secondary goal list; change the primary goal.
+  await page.locator('.sheet').getByRole('radiogroup', { name: 'Primary goal' }).getByRole('radio', { name: /Build Muscle/ }).click();
+  // Improve Fitness stays as the secondary goal (it combines with Build Muscle).
+  await page.locator('.sheet').getByRole('radiogroup', { name: 'Secondary goal' }).getByRole('radio', { name: /Improve Fitness/, checked: true }).waitFor();
   await wait(200);
   await shot('plan-sheet');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
@@ -532,7 +552,7 @@ await check('workout preferences personalise the whole app', async () => {
 
   // Bodyweight only: pull-ups and dumbbell work disappear, push-ups stay.
   await page.locator('.env-line').click();
-  await page.locator('.sheet').getByRole('checkbox', { name: /No equipment/ }).click();
+  for (const g of ['Dumbbells', 'Resistance bands', 'Pull-up bar']) await page.locator('.sheet').getByRole('checkbox', { name: g }).click();
   await page.locator('.sheet').getByRole('button', { name: 'Save' }).click();
   await page.getByText('Workout preferences updated').waitFor();
   if (await page.locator('.alert-actions').count()) await confirmAlert('Later');
@@ -565,7 +585,7 @@ await check('workout preferences personalise the whole app', async () => {
   // Saved across a reload; history and routines untouched.
   await page.goto(`${BASE}/?prefs=1`);
   await tab('Library');
-  await page.locator('.env-line', { hasText: 'No equipment' }).waitFor();
+  await page.locator('.env-line', { hasText: 'Bodyweight only' }).waitFor();
   const state = await page.evaluate(() => JSON.parse(localStorage.getItem('forge:data')).state);
   if (state.settings.workoutPlace !== 'home' || state.settings.homeGear.join() !== 'none') throw new Error('preferences not saved');
   if (state.workouts.length !== workoutsBefore || state.routines.length !== routinesBefore) throw new Error('history or routines changed');
@@ -581,6 +601,65 @@ await check('workout preferences personalise the whole app', async () => {
   await page.locator('.sheet').getByRole('button', { name: 'Save' }).click();
   await page.getByText('Workout preferences updated').waitFor();
   if (await page.locator('.alert-actions').count()) await confirmAlert('Later');
+});
+
+await check('fitness goals in Settings shape the app', async () => {
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('forge:data')).state);
+  const workoutsBefore = (await saved()).workouts.length;
+  await profile();
+  await page.locator('.group-title', { hasText: 'Fitness Goals' }).waitFor();
+  await shot('profile-goals');
+  // Remove the secondary goal, then add one again.
+  await page.getByRole('button', { name: /Secondary goal/ }).click();
+  // Build Muscle (primary) combines with every other goal, including weight goals.
+  for (const g of [/Gain Weight/, /Maintain Weight/, /Lose Weight/, /Improve Fitness/]) await page.locator('.sheet').getByRole('radio', { name: g }).waitFor();
+  await shot('goal2-sheet');
+  await page.locator('.sheet').getByRole('radio', { name: /No secondary goal/ }).click();
+  await page.getByText('Goals updated').waitFor();
+  await page.getByRole('button', { name: /Secondary goal\s*Add/ }).waitFor();
+  if ((await saved()).nutrition.secondaryGoal !== null) throw new Error('secondary goal not removed');
+  await wait(350);
+  await page.getByRole('button', { name: /Secondary goal/ }).click();
+  await page.locator('.sheet').getByRole('radio', { name: /Lose Weight/ }).click();
+  await page.getByText('Goals updated').waitFor();
+  await wait(350);
+  // A new primary goal that conflicts drops the secondary goal (Gain Weight + Lose Weight can't coexist).
+  await page.getByRole('button', { name: /Primary goal/ }).click();
+  await page.locator('.sheet').getByRole('radio', { name: /Gain Weight/ }).click();
+  await page.getByText('Lose Weight no longer fits your main goal, so it was removed.').waitFor();
+  let st = await saved();
+  if (st.nutrition.goal !== 'gain' || st.nutrition.secondaryGoal !== null) throw new Error('conflicting goals saved');
+  await wait(350);
+  // Settle on Improve Fitness + Build Muscle.
+  await page.getByRole('button', { name: /Primary goal/ }).click();
+  await page.locator('.sheet').getByRole('radio', { name: /Improve Fitness/ }).click();
+  await wait(350);
+  await page.getByRole('button', { name: /Secondary goal/ }).click();
+  await page.locator('.sheet').getByRole('radio', { name: /Build Muscle/ }).click();
+  await wait(350);
+  // Bodyweight training can be switched off and on without touching the equipment.
+  const sw = page.getByRole('switch', { name: 'Bodyweight training' });
+  await sw.click();
+  if ((await saved()).settings.homeGear.includes('none')) throw new Error('bodyweight not switched off');
+  await sw.click();
+  st = await saved();
+  if (!st.settings.homeGear.includes('none') || !st.settings.homeGear.includes('dumbbells')) throw new Error('bodyweight toggle changed equipment');
+  // Home shows progress for both goals, primary first.
+  await tab('Home');
+  await page.locator('.focus-row.is-primary', { hasText: 'Improve Fitness' }).waitFor();
+  await page.locator('.focus-row.is-secondary', { hasText: 'Build Muscle' }).waitFor();
+  await shot('home-focus');
+  // Programs are tuned for the goals: conditioning finishers, and the recommendation follows them.
+  await tab('Workouts');
+  await page.getByRole('tab', { name: 'Splits' }).click();
+  await page.locator('.plan-tuned', { hasText: 'Improve Fitness + Build Muscle' }).waitFor();
+  await shot('splits-tuned');
+  // Kept after a reload; history untouched.
+  await page.goto(`${BASE}/?goals=1`);
+  await page.locator('.focus-row.is-primary', { hasText: 'Improve Fitness' }).waitFor();
+  st = await saved();
+  if (st.nutrition.goal !== 'fitness' || st.nutrition.secondaryGoal !== 'muscle') throw new Error('goals not saved');
+  if (st.workouts.length !== workoutsBefore) throw new Error('history changed');
 });
 
 await check('library animation is drawn', async () => {

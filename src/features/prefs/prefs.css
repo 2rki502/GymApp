@@ -266,3 +266,25 @@
 .ob-plan-env {
   margin-bottom: 14px;
 }
+
+/* How many equipment options are selected (onboarding). */
+.gear-count {
+  margin: -6px 4px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent-fg);
+  transition: color 0.2s;
+}
+.gear-count.is-empty {
+  font-weight: 400;
+  color: var(--text-3);
+}
+.gear-tile.is-on .gear-check svg {
+  animation: gear-tick 0.22s var(--ease-out);
+}
+@keyframes gear-tick {
+  from { opacity: 0; transform: scale(0.4); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gear-tile.is-on .gear-check svg { animation: none; }
+}

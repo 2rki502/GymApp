@@ -3,6 +3,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { toLocalDate } from '@/domain/dates';
 import { uid } from '@/domain/id';
 import { finalizeWorkout } from '@/domain/workoutOps';
+import { upgradeGear } from '@/domain/compat';
 import type {
   BodyWeightEntry, Exercise, FoodEntry, ID, MeasurementEntry, NutritionProfile, ProgressPhotoMeta, Routine, Settings, Split, Workout,
 } from '@/domain/types';
@@ -34,7 +35,19 @@ export interface DataState {
   rest: RestTimer | null;
 }
 
-export const SCHEMA_VERSION = 1;
+/**
+ * 2: "Barbell and weights" became two options (Barbell, Weight plates) and goals gained
+ * an optional secondary goal (no migration needed: it is optional).
+ */
+export const SCHEMA_VERSION = 2;
+
+/** Bring saved data from an older schema version up to date. */
+export function migrateData<T extends { settings?: Partial<Settings> }>(data: T, fromVersion: number): T {
+  if (fromVersion < 2 && data.settings?.homeGear) {
+    return { ...data, settings: { ...data.settings, homeGear: upgradeGear(data.settings.homeGear) } };
+  }
+  return data;
+}
 export const STORAGE_KEY = 'forge:data';
 
 export function defaultSettings(): Settings {
@@ -301,7 +314,7 @@ export const useData = create<Store>()(
         rest: s.rest,
       }),
       // Future schema changes migrate here, keyed by the stored version.
-      migrate: (persisted) => ({ ...emptyData(), ...(persisted as Partial<DataState>) }) as DataState,
+      migrate: (persisted, version) => migrateData({ ...emptyData(), ...(persisted as Partial<DataState>) }, version) as DataState,
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<DataState>;
         return { ...current, ...p, settings: { ...defaultSettings(), ...p.settings } };

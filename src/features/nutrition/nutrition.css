@@ -216,6 +216,71 @@
   color: var(--accent-ink);
 }
 
+/* Primary / Secondary badge on the selected goal. */
+.choice-tag {
+  display: inline-block;
+  margin-inline-start: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  vertical-align: 2px;
+  animation: tag-pop 0.28s var(--ease-out);
+}
+@keyframes tag-pop {
+  from { opacity: 0; transform: scale(0.7); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .choice-tag { animation: none; }
+}
+/* "No secondary goal": quieter than the goals themselves. */
+.choice.is-plain:not(.is-on) .choice-icon {
+  background: transparent;
+  border: 1.5px dashed var(--separator-strong);
+}
+.goal-hidden {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 12px 4px 0;
+  font-size: 13px;
+  color: var(--text-3);
+}
+.goal-hidden svg {
+  flex: none;
+  margin-top: 1px;
+}
+/* Primary goal reminder above the secondary choices. */
+.goal-primary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 15px;
+}
+.sheet .goal-primary { background: var(--surface-2); }
+.goal-primary .choice-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.goal-primary small {
+  display: block;
+  font-size: 12px;
+  color: var(--text-3);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
 /* ─── Number fields ───────────────────────────────────────────────────────── */
 .numfield {
   display: flex;

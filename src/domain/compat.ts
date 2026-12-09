@@ -3,31 +3,49 @@
  * user trains and what they own. Every screen (library, search, picker, alternatives,
  * programs, routine checks, suggestions) goes through these functions, so they always agree.
  */
+import { goalAffinity, type Goals } from './goals';
 import type { Env, Exercise, Gear, HomeGear, ID, Level, Routine, RoutineExercise, Settings, WorkoutPlace } from './types';
 
 export interface TrainingPrefs {
   place: WorkoutPlace;
   gear: HomeGear[];
   level: Level | null;
+  /** Primary and secondary fitness goals, when set. */
+  goals?: Goals | null;
+  /** Age in years, when known (minors get gentler plans). */
+  age?: number | null;
 }
 
 export const PLACES: WorkoutPlace[] = ['gym', 'home', 'both'];
-export const HOME_GEAR: HomeGear[] = ['none', 'dumbbells', 'bench', 'bands', 'pullupBar', 'kettlebells', 'barbell', 'other'];
+export const HOME_GEAR: HomeGear[] = ['none', 'dumbbells', 'bands', 'pullupBar', 'kettlebells', 'bench', 'barbell', 'plates', 'mat', 'other'];
 export const LEVELS: Level[] = ['Beginner', 'Intermediate', 'Advanced'];
 
 /** "Other equipment" covers the small items people keep at home besides the listed ones. */
 const OTHER_GEAR: Gear[] = ['abWheel', 'dipBars'];
 
 /** The user's preferences, or null while they haven't been chosen (everything is shown). */
-export function prefsOf(s: Pick<Settings, 'workoutPlace' | 'homeGear' | 'experience'>): TrainingPrefs | null {
-  return s.workoutPlace ? { place: s.workoutPlace, gear: s.homeGear, level: s.experience } : null;
+export function prefsOf(
+  s: Pick<Settings, 'workoutPlace' | 'homeGear' | 'experience'>,
+  extra: { goals?: Goals | null; age?: number | null } = {},
+): TrainingPrefs | null {
+  return s.workoutPlace ? { place: s.workoutPlace, gear: s.homeGear, level: s.experience, goals: extra.goals ?? null, age: extra.age ?? null } : null;
 }
 
-/** Tap an equipment option: "No equipment" stands alone, and picking any equipment replaces it. */
+/**
+ * Tap an equipment option. Every option is independent: bodyweight combines with any
+ * equipment, and selecting one never clears another.
+ */
 export function toggleGear(gear: HomeGear[], g: HomeGear): HomeGear[] {
   if (gear.includes(g)) return gear.filter((x) => x !== g);
-  if (g === 'none') return ['none'];
-  return [...gear.filter((x) => x !== 'none'), g].sort((a, b) => HOME_GEAR.indexOf(a) - HOME_GEAR.indexOf(b));
+  return [...gear, g].sort((a, b) => HOME_GEAR.indexOf(a) - HOME_GEAR.indexOf(b));
+}
+
+/** True when the user has no equipment, or asked for bodyweight training alongside it. */
+export const wantsBodyweight = (gear: HomeGear[]) => gear.includes('none') || [...ownedGear(gear)].every((g) => g === 'mat');
+
+/** Older saves offered "Barbell and weights" as one option: keep their plates when upgrading. */
+export function upgradeGear(gear: HomeGear[]): HomeGear[] {
+  return gear.includes('barbell') && !gear.includes('plates') ? toggleGear(gear, 'plates') : gear;
 }
 
 /** Where the user trains, as environments. */
@@ -165,6 +183,7 @@ export function swapInRoutine(r: Routine, itemId: ID, to: Exercise, from: Exerci
  */
 export function discoverExercises(all: Exercise[], prefs: TrainingPrefs | null, recent: ReadonlySet<ID>, seed: number, n = 6): Exercise[] {
   const pool = all.filter((e) => !e.custom && !recent.has(e.id) && isCompatible(e, prefs) && suitsLevel(e, prefs?.level ?? null));
+  const goals = prefs?.goals ?? null;
   // Deterministic shuffle (mulberry32) so the order varies by seed.
   let a = seed >>> 0;
   const rand = () => {
@@ -173,7 +192,8 @@ export function discoverExercises(all: Exercise[], prefs: TrainingPrefs | null, 
     x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
     return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
   };
-  const shuffled = pool.map((e) => ({ e, r: rand() })).sort((p, q) => p.r - q.r).map((x) => x.e);
+  // Exercises that serve the user's goals rise towards the front (the primary goal counts double).
+  const shuffled = pool.map((e) => ({ e, r: rand() - 0.35 * goalAffinity(e, goals) })).sort((p, q) => p.r - q.r).map((x) => x.e);
   // One per body area first, then fill.
   const out: Exercise[] = [];
   const areas = new Set<string>();

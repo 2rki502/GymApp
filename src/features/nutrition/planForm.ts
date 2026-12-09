@@ -3,6 +3,7 @@
  * text the user typed (in their display units) and parsed into canonical kg / cm.
  */
 import { toLocalDate } from '@/domain/dates';
+import { fitSecondary } from '@/domain/goals';
 import { ageFromBirthYear, LIMITS, type TargetInput } from '@/domain/nutrition';
 import type { ActivityLevel, NutritionGoal, Sex, UnitSystem } from '@/domain/types';
 import { CM_PER_IN, fmtNumber, fromDisplayWeight, parseDecimal, toDisplayWeight } from '@/domain/units';
@@ -11,6 +12,8 @@ import { useData } from '@/store/useData';
 
 export interface PlanDraft {
   goal: NutritionGoal | null;
+  /** Optional secondary goal; null = none. */
+  secondary: NutritionGoal | null;
   sex: Sex | null;
   age: string;
   /** cm (metric) or feet (imperial) */
@@ -56,6 +59,7 @@ export function initialDraft(): PlanDraft {
   const weightKg = bodyWeights[0]?.weight ?? p?.weightKg ?? null;
   return {
     goal: p?.goal ?? null,
+    secondary: p ? fitSecondary(p.goal, p.secondaryGoal) : null,
     sex: p?.sex ?? null,
     age: p ? String(ageFromBirthYear(p.birthYear)) : '',
     ...(p ? heightText(p.heightCm, units) : { height: '', heightIn: '' }),
@@ -110,6 +114,7 @@ export function parseDraft(d: PlanDraft, units: UnitSystem): { ok: true; value: 
     ok: true,
     value: {
       goal: d.goal,
+      secondary: fitSecondary(d.goal, d.secondary),
       sex: d.sex,
       age: parseDecimal(d.age)!,
       heightCm: heightCm(d, units)!,
@@ -125,6 +130,7 @@ export function savePlan(v: PlanValues) {
   const s = useData.getState();
   s.saveNutrition({
     goal: v.goal,
+    secondaryGoal: fitSecondary(v.goal, v.secondary),
     sex: v.sex,
     birthYear: new Date().getFullYear() - v.age,
     heightCm: v.heightCm,

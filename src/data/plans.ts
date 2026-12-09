@@ -5,7 +5,8 @@
  * At a gym the first choice always fits, so gym plans are the classic programs; at home
  * the same programs adapt to a barbell, dumbbells, bands or just bodyweight.
  */
-import { availableIn, suitsLevel, type TrainingPrefs } from '@/domain/compat';
+import { availableIn, suitsLevel, wantsBodyweight, type TrainingPrefs } from '@/domain/compat';
+import { bestProgram, focusReps, focusRest, trainingFocus, type Goals, type TrainingFocus } from '@/domain/goals';
 import type { Env, Exercise, HomeGear, Level } from '@/domain/types';
 import { t } from '@/i18n';
 import { EXERCISES } from './exercises';
@@ -46,6 +47,8 @@ const HAMSTRINGS = ['leg-curl', 'nordic-curl', 'single-leg-glute-bridge', 'glute
 const CALVES = ['calf-raise', 'single-leg-calf-raise'];
 const LUNGE = ['walking-lunge', 'reverse-lunge', 'split-squat'];
 const LEG_RAISE = ['hanging-leg-raise', 'lying-leg-raise', 'reverse-crunch'];
+/** Conditioning finishers for fitness and fat-loss goals, gentlest last. */
+const CONDITIONING = ['kettlebell-swing', 'burpee', 'mountain-climber', 'jump-squat', 'high-knees', 'jumping-jack'];
 
 interface Program {
   /** Same id as the classic gym preset in templates.ts (names and Arabic come from there). */
@@ -87,34 +90,77 @@ export interface PlanInput {
   env: Env;
   gear: HomeGear[];
   level: Level | null;
+  /** Primary and secondary goals: they shape reps, sets, rest and cardio. */
+  goals?: Goals | null;
+  /** Age in years, when known. */
+  age?: number | null;
+}
+
+/** The kind of training an exercise is at home: what it is loaded with. */
+const styleOf = (e: Exercise) => (e.homeGroup === 'noequipment' ? 'bodyweight' : e.homeGroup ?? 'bodyweight');
+
+/**
+ * Pick the exercise for one slot. At a gym that is the first choice that fits (the classic
+ * program). At home the routine mixes the user's equipment instead of leaning on one kind:
+ * each candidate's place in the list counts, plus a penalty for every exercise of the same
+ * kind already in the routine. Bodyweight exercises join the mix when the user trains with
+ * bodyweight (or has no equipment); otherwise they remain the fallback.
+ */
+function pickFor(slot: Slot, input: PlanInput, used: Set<string>, styles: Map<string, number>): Exercise | undefined {
+  const fits = (e: Exercise | undefined): e is Exercise => !!e && !used.has(e.id) && availableIn(e, input.env, input.gear);
+  const candidates = slot.pick.map((id) => BY_ID.get(id));
+  // Prefer something at the user's level; fall back to anything they can do.
+  let pool = candidates.filter((e): e is Exercise => fits(e) && suitsLevel(e, input.level));
+  if (!pool.length) pool = candidates.filter(fits);
+  if (input.env === 'gym' || pool.length < 2) return pool[0];
+  const bodyweightMix = wantsBodyweight(input.gear);
+  const score = (e: Exercise) => {
+    const style = styleOf(e);
+    return slot.pick.indexOf(e.id) + 2 * (styles.get(style) ?? 0) + (style === 'bodyweight' && !bodyweightMix ? 3 : 0);
+  };
+  return pool.reduce((best, e) => (score(e) < score(best) ? e : best));
 }
 
 /** Fill one routine's slots for this environment, never repeating an exercise. */
-export function fillSlots(slots: Slot[], input: PlanInput): TemplateExercise[] {
+export function fillSlots(slots: Slot[], input: PlanInput, focus: TrainingFocus = trainingFocus(input.goals, input.age)): TemplateExercise[] {
   const used = new Set<string>();
+  const styles = new Map<string, number>();
   const out: TemplateExercise[] = [];
   for (const slot of slots) {
-    const fits = (e: Exercise | undefined): e is Exercise => !!e && !used.has(e.id) && availableIn(e, input.env, input.gear);
-    const candidates = slot.pick.map((id) => BY_ID.get(id));
-    // Prefer something at the user's level; fall back to anything they can do.
-    const ex = candidates.find((e) => fits(e) && suitsLevel(e, input.level)) ?? candidates.find(fits);
+    const ex = pickFor(slot, input, used, styles);
     if (!ex) continue;
     used.add(ex.id);
+    styles.set(styleOf(ex), (styles.get(styleOf(ex)) ?? 0) + 1);
     const classic = ex.id === slot.pick[0];
-    // Beginners recover better from one set less per exercise.
-    const sets = input.level === 'Beginner' ? Math.max(2, slot.sets - 1) : slot.sets;
+    // Beginners recover better from one set less per exercise; goals can add or remove one too.
+    const base = slot.sets + focus.setsDelta - (input.level === 'Beginner' ? 1 : 0);
     out.push({
       exerciseId: ex.id,
-      sets,
-      reps: classic ? slot.reps : ex.recommended.reps,
-      restSec: classic ? slot.restSec : ex.recommended.restSec,
+      sets: Math.max(2, Math.min(slot.sets, base)),
+      reps: focusReps(classic ? slot.reps : ex.recommended.reps, focus),
+      restSec: focusRest(classic ? slot.restSec : ex.recommended.restSec, focus),
     });
   }
   return out;
 }
 
+/**
+ * A conditioning finisher for fitness and fat-loss goals. Routines start at different points
+ * of the list so a week doesn't repeat the same finisher every day.
+ */
+function finisher(input: PlanInput, index: number, used: TemplateExercise[]): TemplateExercise | null {
+  const fits = CONDITIONING.map((id) => BY_ID.get(id)!).filter(
+    (e) => availableIn(e, input.env, input.gear) && suitsLevel(e, input.level) && !used.some((u) => u.exerciseId === e.id),
+  );
+  if (!fits.length) return null;
+  const ex = fits[index % fits.length];
+  const timed = ex.kind === 'time';
+  return { exerciseId: ex.id, sets: input.level === 'Beginner' ? 2 : 3, reps: timed ? '30-45s' : '12-15', restSec: 30 };
+}
+
 /** The programs for one environment, localised and built from what the user can do. */
 export function programsFor(input: PlanInput): SplitPreset[] {
+  const focus = trainingFocus(input.goals, input.age);
   return PROGRAMS.map((prog) => {
     const base = localizePreset(SPLIT_PRESETS.find((p) => p.id === prog.id)!);
     const home = input.env === 'home';
@@ -123,21 +169,25 @@ export function programsFor(input: PlanInput): SplitPreset[] {
       id: home ? `${prog.id}-home` : prog.id,
       name: home ? t('plan.homeName', { name: base.name }) : base.name,
       description: home ? t('plan.homeDesc', { n: prog.days }) : base.description,
-      routines: base.routines.map((r) => ({ ...r, exercises: fillSlots(prog.routines[r.key], input) })),
+      routines: base.routines.map((r, i) => {
+        const exercises = fillSlots(prog.routines[r.key], input, focus);
+        const cardio = focus.cardio === 'every' || (focus.cardio === 'alternate' && i % 2 === 0) ? finisher(input, i, exercises) : null;
+        return { ...r, exercises: cardio ? [...exercises, cardio] : exercises };
+      }),
     };
   });
 }
 
-/** Which program to suggest first for this experience level. */
-export function recommendedProgramId(level: Level | null): string {
-  return PROGRAMS.find((p) => p.bestFor === (level ?? 'Intermediate'))!.id;
+/** Which program to suggest first for this experience level and these goals. */
+export function recommendedProgramId(level: Level | null, goals: Goals | null = null): string {
+  return bestProgram(level, goals);
 }
 
 /** Program sets to show: one per environment the user trains in. */
 export function programSets(prefs: TrainingPrefs | null): { env: Env; programs: SplitPreset[] }[] {
   const envs: Env[] = !prefs || prefs.place === 'both' ? ['gym', 'home'] : [prefs.place];
   const gear = prefs?.gear ?? [];
-  return envs.map((env) => ({ env, programs: programsFor({ env, gear, level: prefs?.level ?? null }) }));
+  return envs.map((env) => ({ env, programs: programsFor({ env, gear, level: prefs?.level ?? null, goals: prefs?.goals, age: prefs?.age }) }));
 }
 
 /** Ready-made home routines the user has the equipment for. */

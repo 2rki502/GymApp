@@ -12,7 +12,7 @@ interface UIState {
   /** Exercise detail opened as a sheet from inside a live session */
   peekExercise: ID | null;
   /** Workout preference sheet open from Settings, Library or Home */
-  prefsSheet: 'place' | 'gear' | 'level' | null;
+  prefsSheet: 'place' | 'gear' | 'level' | 'goal' | 'goal2' | null;
   /** Review of routine exercises that don't fit the current preferences */
   conflictsOpen: boolean;
   set: (patch: Partial<Omit<UIState, 'set'>>) => void;

@@ -476,3 +476,32 @@
   color: var(--accent-fg);
   font-weight: 600;
 }
+
+/* "Tuned for Build Muscle + Improve Fitness": the goals the programs below are built for. */
+.plan-tuned {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: start;
+}
+.plan-tuned svg {
+  flex: none;
+  color: var(--accent-fg);
+}
+.plan-tuned span:first-of-type {
+  flex: 1;
+  min-width: 0;
+}
+.plan-tuned-change {
+  flex: none;
+  color: var(--accent-fg);
+  font-weight: 600;
+}

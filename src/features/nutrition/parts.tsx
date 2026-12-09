@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
-import { ACTIVITY_LEVELS, GOALS, profileTargets, type Targets } from '@/domain/nutrition';
+import { compatibleSecondaries, GOALS, isMinor, type Goals } from '@/domain/goals';
+import { ACTIVITY_LEVELS, profileTargets, type Targets } from '@/domain/nutrition';
 import type { ActivityLevel, NutritionGoal, UnitSystem } from '@/domain/types';
 import { fmtNumber, lengthUnit, weightUnit } from '@/domain/units';
 import { ltr, t } from '@/i18n';
@@ -8,7 +9,7 @@ import { Icon, type IconName } from '@/ui/Icon';
 import { cleanNumber, type PlanDraft } from './planForm';
 import './nutrition.css';
 
-export const GOAL_ICON: Record<NutritionGoal, IconName> = { lose: 'flame', muscle: 'dumbbell', maintain: 'scale', gain: 'chart' };
+export const GOAL_ICON: Record<NutritionGoal, IconName> = { gain: 'trendUp', muscle: 'dumbbell', fitness: 'pulse', maintain: 'scale', lose: 'flame' };
 export const ACTIVITY_ICON: Record<ActivityLevel, IconName> = { sedentary: 'clock', light: 'user', moderate: 'timer', very: 'bolt' };
 
 export const MACROS = [
@@ -27,18 +28,27 @@ export function useTargets(): Targets | null {
   return useMemo(() => (profile ? profileTargets(profile, latest) : null), [profile, latest]);
 }
 
-/** One-line explanation of how the calorie target relates to maintenance. */
-export function planLine(goal: NutritionGoal, targets: Targets): string {
-  const diff = Math.abs(targets.calories - targets.tdee);
-  if (diff === 0) return goal === 'lose' ? t('nut.planMinor') : t('nut.planMaintain');
-  const vars = { diff: fmtNumber(diff, 0) };
-  if (goal === 'lose') return t('nut.planLose', vars);
-  if (goal === 'muscle') return t('nut.planMuscle', vars);
-  return t('nut.planGain', vars);
+/** Primary and optional secondary goal as one object. */
+export const goalsOf = (goal: NutritionGoal, secondary?: NutritionGoal | null): Goals => ({ primary: goal, secondary: secondary ?? null });
+
+/** "Build Muscle" or "Build Muscle + Improve Fitness". */
+export const goalsLabel = (g: Goals) =>
+  g.secondary ? t('goal.pair', { primary: t(`goal.${g.primary}`), secondary: t(`goal.${g.secondary}`) }) : t(`goal.${g.primary}`);
+
+/** One-line explanation of how the calorie target relates to maintenance (either goal can set the direction). */
+export function planLine(goals: Goals, targets: Targets): string {
+  const has = (g: NutritionGoal) => goals.primary === g || goals.secondary === g;
+  const delta = targets.calories - targets.tdee;
+  if (delta === 0) return has('lose') ? t('nut.planMinor') : t('nut.planMaintain');
+  const vars = { diff: fmtNumber(Math.abs(delta), 0) };
+  if (delta < 0) return t('nut.planLose', vars);
+  return has('muscle') && !has('gain') ? t('nut.planMuscle', vars) : t('nut.planGain', vars);
 }
 
-export const goalTip = (goal: NutritionGoal) =>
-  t(goal === 'lose' ? 'nut.tipLose' : goal === 'muscle' ? 'nut.tipMuscle' : goal === 'gain' ? 'nut.tipGain' : 'nut.tipMaintain');
+const TIP: Record<NutritionGoal, Parameters<typeof t>[0]> = {
+  gain: 'nut.tipGain', muscle: 'nut.tipMuscle', fitness: 'nut.tipFitness', maintain: 'nut.tipMaintain', lose: 'nut.tipLose',
+};
+export const goalTip = (goal: NutritionGoal) => t(TIP[goal]);
 
 /** Large tappable options with an icon, title and description. */
 export function ChoiceList<T extends string>({
@@ -46,21 +56,34 @@ export function ChoiceList<T extends string>({
   value,
   onChange,
   label,
+  tag,
 }: {
-  options: { value: T; icon: IconName; title: string; text: string }[];
+  options: { value: T; icon: IconName; title: string; text: string; plain?: boolean }[];
   value: T | null;
   onChange: (v: T) => void;
   label: string;
+  /** Small badge shown on the selected option ("Primary", "Secondary"). */
+  tag?: string;
 }) {
   return (
     <div className="choices" role="radiogroup" aria-label={label}>
       {options.map((o) => (
-        <button key={o.value} type="button" role="radio" aria-checked={o.value === value} className={`choice ${o.value === value ? 'is-on' : ''}`} onClick={() => onChange(o.value)}>
+        <button
+          key={o.value}
+          type="button"
+          role="radio"
+          aria-checked={o.value === value}
+          className={`choice ${o.value === value ? 'is-on' : ''} ${o.plain ? 'is-plain' : ''}`}
+          onClick={() => onChange(o.value)}
+        >
           <span className="choice-icon">
             <Icon name={o.icon} size={20} stroke={2.2} />
           </span>
           <span className="choice-main">
-            <strong>{o.title}</strong>
+            <strong>
+              {o.title}
+              {tag && o.value === value && !o.plain && <em className="choice-tag">{tag}</em>}
+            </strong>
             <span>{o.text}</span>
           </span>
           <span className="choice-check">{o.value === value && <Icon name="check" size={14} stroke={3.4} />}</span>
@@ -70,16 +93,64 @@ export function ChoiceList<T extends string>({
   );
 }
 
+/** The primary goal: required, one of the five. */
 export function GoalPicker({ value, onChange }: { value: NutritionGoal | null; onChange: (v: NutritionGoal) => void }) {
   return (
     <ChoiceList
-      label={t('nut.goal')}
+      label={t('goals.primary')}
       value={value}
       onChange={onChange}
+      tag={t('goal.primary')}
       options={GOALS.map((g) => ({ value: g, icon: GOAL_ICON[g], title: t(`goal.${g}`), text: t(`goal.${g}Sub`) }))}
     />
   );
 }
+
+const NO_SECONDARY = 'none';
+
+/**
+ * The optional secondary goal. Only goals that combine with the primary one are offered
+ * (never the same goal, never a second weight goal), plus "No secondary goal".
+ */
+export function SecondaryGoalPicker({
+  primary,
+  value,
+  onChange,
+}: {
+  primary: NutritionGoal;
+  value: NutritionGoal | null;
+  onChange: (v: NutritionGoal | null) => void;
+}) {
+  const options = compatibleSecondaries(primary);
+  const hidden = GOALS.length - 1 - options.length;
+  return (
+    <>
+      <ChoiceList<NutritionGoal | typeof NO_SECONDARY>
+        label={t('goals.secondary')}
+        value={value ?? NO_SECONDARY}
+        onChange={(v) => onChange(v === NO_SECONDARY ? null : v)}
+        tag={t('goal.secondary')}
+        options={[
+          ...options.map((g) => ({ value: g, icon: GOAL_ICON[g], title: t(`goal.${g}`), text: t(`goal.${g}Sub`) })),
+          { value: NO_SECONDARY, icon: 'x' as const, title: t('goal.none'), text: t('goal.noneSub', { goal: t(`goal.${primary}`) }), plain: true },
+        ]}
+      />
+      {hidden > 0 && (
+        <p className="goal-hidden">
+          <Icon name="info" size={14} /> {t('ob.goal2Hidden', { goal: t(`goal.${primary}`) })}
+        </p>
+      )}
+    </>
+  );
+}
+
+/** The note shown with goals when the user is under 18. */
+export const MinorNote = ({ age }: { age: number | null }) =>
+  isMinor(age) ? (
+    <p className="goal-hidden">
+      <Icon name="heart" size={14} /> {t('goals.minor')}
+    </p>
+  ) : null;
 
 export function ActivityPicker({ value, onChange }: { value: ActivityLevel | null; onChange: (v: ActivityLevel) => void }) {
   return (
@@ -173,7 +244,7 @@ export function BodyFields({ draft, set, units }: { draft: PlanDraft; set: SetDr
 }
 
 /** Calorie figure plus the three macro targets, used for the onboarding result and plan preview. */
-export function TargetSummary({ targets, goal }: { targets: Targets; goal: NutritionGoal }) {
+export function TargetSummary({ targets, goals }: { targets: Targets; goals: Goals }) {
   return (
     <div className="targets">
       <div className="targets-kcal">
@@ -182,7 +253,7 @@ export function TargetSummary({ targets, goal }: { targets: Targets; goal: Nutri
           {fmtNumber(targets.calories, 0)}
           <small>{t('unit.kcal')}</small>
         </strong>
-        <p>{planLine(goal, targets)}</p>
+        <p>{planLine(goals, targets)}</p>
       </div>
       <div className="targets-macros">
         {MACROS.map((m) => (

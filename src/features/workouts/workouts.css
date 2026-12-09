@@ -441,3 +441,38 @@
   padding: 0 10px;
   font-size: 16px;
 }
+
+/* Workout preferences: programs per environment, routines that don't fit */
+.wk-subsection {
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-2);
+  margin: 18px 4px 8px;
+}
+.wk-compat {
+  margin: 0 0 12px;
+}
+.routine-misfit {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  color: var(--orange);
+  font-size: 13px;
+  font-weight: 500;
+}
+.re-misfit {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 8px 0 0;
+  color: var(--orange);
+  font-size: 13px;
+}
+.re-misfit button {
+  color: var(--accent-fg);
+  font-weight: 600;
+}

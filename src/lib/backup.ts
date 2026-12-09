@@ -1,6 +1,7 @@
 import { t } from '@/i18n';
 import { GOALS } from '@/domain/nutrition';
-import type { NutritionProfile } from '@/domain/types';
+import { HOME_GEAR, LEVELS, PLACES } from '@/domain/compat';
+import type { Level, NutritionProfile, Settings, WorkoutPlace } from '@/domain/types';
 import { defaultSettings, SCHEMA_VERSION, type DataState } from '@/store/useData';
 
 export type BackupData = Omit<DataState, 'session' | 'rest'>;
@@ -44,8 +45,10 @@ export function parseBackup(text: string): BackupData {
       throw new Error(t('backup.badWorkout'));
     }
   }
+  const settings = { ...defaultSettings(), ...(isObj(d.settings) ? (d.settings as object) : {}) };
   return {
-    settings: { ...defaultSettings(), ...(isObj(d.settings) ? (d.settings as object) : {}) },
+    // Workout preferences from an unknown or older app version are dropped: the user is asked again.
+    settings: { ...settings, ...cleanPrefs(settings) },
     workouts: workouts as BackupData['workouts'],
     routines: (d.routines as BackupData['routines']) ?? [],
     splits: (d.splits as BackupData['splits']) ?? [],
@@ -58,6 +61,14 @@ export function parseBackup(text: string): BackupData {
     nutrition: validProfile(d.nutrition) ? d.nutrition : null,
     nutritionSkipped: d.nutritionSkipped === true,
     foodLog: ((d.foodLog as unknown[] | undefined) ?? []).filter(validFood) as BackupData['foodLog'],
+  };
+}
+
+function cleanPrefs(s: Settings): Pick<Settings, 'workoutPlace' | 'homeGear' | 'experience'> {
+  return {
+    workoutPlace: PLACES.includes(s.workoutPlace as WorkoutPlace) ? s.workoutPlace : null,
+    homeGear: isArr(s.homeGear) ? s.homeGear.filter((g) => HOME_GEAR.includes(g)) : [],
+    experience: LEVELS.includes(s.experience as Level) ? s.experience : null,
   };
 }
 

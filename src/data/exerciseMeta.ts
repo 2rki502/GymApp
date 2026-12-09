@@ -13,7 +13,7 @@ interface Meta {
   /** Home exercises only: the body area it trains. */
   area?: GymGroup;
   alt: string[];
-  /** Gym exercises only: also list it in this Home group. */
+  /** Gym exercises only: the Home group to list it in (otherwise derived from the gear it needs). */
   home?: HomeGroup;
 }
 

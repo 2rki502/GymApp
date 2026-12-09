@@ -3,6 +3,7 @@ import { generateSample } from '@/data/sample';
 import { formatClock, formatMonth } from '@/domain/dates';
 import { finished, workoutDurationSec, workoutSetCount } from '@/domain/metrics';
 import { fmtNumber, fromDisplayWeight, parseDecimal, toDisplayWeight, weightUnit } from '@/domain/units';
+import { gearSummary, levelName, PLACE_ICON, placeLabel } from '@/features/prefs/Prefs';
 import { LANGUAGES, t } from '@/i18n';
 import { Rich } from '@/i18n/Rich';
 import { downloadJSON, makeBackup, parseBackup } from '@/lib/backup';
@@ -183,6 +184,35 @@ export function ProfileScreen() {
         <Row icon="calendar" iconColor="#ff9f0a" label={t('pf.weeklyGoal')} detail={t('pf.weeklyGoalSub')}>
           <Stepper label={t('pf.weeklyGoalAria')} value={settings.weeklyGoal} min={1} max={7} onChange={(v) => updateSettings({ weeklyGoal: v })} />
         </Row>
+      </Group>
+
+      <Group title={t('prefs.title')} footer={t('prefs.footer')}>
+        <Row
+          icon={PLACE_ICON[settings.workoutPlace ?? 'both']}
+          iconColor="#ff9f0a"
+          label={t('prefs.place')}
+          value={settings.workoutPlace ? placeLabel(settings.workoutPlace) : t('pf.notSet')}
+          chevron
+          onClick={() => useUI.getState().set({ prefsSheet: 'place' })}
+        />
+        {settings.workoutPlace !== 'gym' && (
+          <Row
+            icon="home"
+            iconColor="#34c759"
+            label={t('prefs.gear')}
+            value={gearSummary(settings.homeGear, 1)}
+            chevron
+            onClick={() => useUI.getState().set({ prefsSheet: 'gear' })}
+          />
+        )}
+        <Row
+          icon="chart"
+          iconColor="#5e5ce6"
+          label={t('prefs.level')}
+          value={settings.experience ? levelName(settings.experience) : t('pf.notSet')}
+          chevron
+          onClick={() => useUI.getState().set({ prefsSheet: 'level' })}
+        />
       </Group>
 
       <Group title={t('nut.title')}>

@@ -432,3 +432,8 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* Exercise that doesn't fit the user's setup */
+.guide-compat {
+  margin: 12px 0 0;
+}

@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { equipmentLabel, fmtReps, groupLabel, levelLabel, muscleLabel } from '@/data/localize';
+import { envClass, isCompatible, suggestAlternatives } from '@/domain/compat';
 import { formatShortDate } from '@/domain/dates';
 import { exerciseHistory } from '@/domain/metrics';
 import { addExercises } from '@/domain/workoutOps';
@@ -7,7 +8,8 @@ import { fmtWeight } from '@/domain/units';
 import type { Exercise, ExerciseVideo } from '@/domain/types';
 import { t } from '@/i18n';
 import { goBack, navigate } from '@/lib/router';
-import { useExerciseLookup, usePRs } from '@/store/selectors';
+import { whyNot } from '@/features/prefs/Prefs';
+import { useAllExercises, useExerciseLookup, usePRs, useTrainingPrefs } from '@/store/selectors';
 import { useData } from '@/store/useData';
 import { useUI } from '@/store/useUI';
 import { confirm, toast } from '@/ui/dialogs';
@@ -25,6 +27,11 @@ export function ExerciseGuide({ ex, compact }: { ex: Exercise; compact?: boolean
   const history = useMemo(() => exerciseHistory(workouts, ex.id, ex.kind), [workouts, ex]);
   const best = bests.get(ex.id);
   const last = history[history.length - 1];
+  const prefs = useTrainingPrefs();
+  const all = useAllExercises();
+  const fits = isCompatible(ex, prefs);
+  // Swaps that fit where the user trains: curated ones first, then the closest matches.
+  const alternatives = useMemo(() => (ex.custom ? [] : suggestAlternatives(ex, all, prefs, 3)), [ex, all, prefs]);
 
   return (
     <div className="guide">
@@ -33,6 +40,7 @@ export function ExerciseGuide({ ex, compact }: { ex: Exercise; compact?: boolean
         <div className="guide-tags">
           <span className="badge">{groupLabel(ex.group)}</span>
           {ex.level && <span className={`badge lib-level-badge is-${ex.level.toLowerCase()}`}>{levelLabel(ex.level)}</span>}
+          {!ex.custom && <span className="badge badge-muted">{t(`env.${envClass(ex)}`)}</span>}
           {ex.equipment.slice(0, 2).map((q) => (
             <span key={q} className="badge badge-muted">
               {equipmentLabel(q)}
@@ -40,6 +48,16 @@ export function ExerciseGuide({ ex, compact }: { ex: Exercise; compact?: boolean
           ))}
         </div>
       </div>
+
+      {!fits && prefs && (
+        <p className="compat-note guide-compat">
+          <Icon name="warning" size={16} />
+          <span>
+            {t('compat.notForYou', { why: whyNot(ex, prefs) })}{' '}
+            <button onClick={() => useUI.getState().set({ prefsSheet: prefs.place === 'gym' ? 'place' : 'gear' })}>{t('lib.change')}</button>
+          </span>
+        </p>
+      )}
 
       <div className="guide-facts">
         <div>
@@ -111,7 +129,7 @@ export function ExerciseGuide({ ex, compact }: { ex: Exercise; compact?: boolean
         </section>
       )}
 
-      {!!ex.alternatives?.length && <Alternatives from={ex.id} ids={ex.alternatives} compact={compact} />}
+      {alternatives.length > 0 && <Alternatives from={ex.id} items={alternatives} compact={compact} />}
 
       {!compact && (
         <section className="guide-block">
@@ -154,14 +172,13 @@ function gearText(ex: Exercise): string {
 }
 
 /** Swaps for when you lack the equipment or need an easier/harder version. */
-function Alternatives({ from, ids, compact }: { from: string; ids: string[]; compact?: boolean }) {
-  const lookup = useExerciseLookup();
+function Alternatives({ from, items, compact }: { from: string; items: Exercise[]; compact?: boolean }) {
   return (
     <section className="guide-block">
       <h3>{t('guide.alternatives')}</h3>
       <p className="muted guide-alt-hint">{t('guide.altHint')}</p>
       <div className="alt-list">
-        {ids.map(lookup).map((a) => (
+        {items.map((a) => (
           <button
             key={a.id}
             className="alt-row"

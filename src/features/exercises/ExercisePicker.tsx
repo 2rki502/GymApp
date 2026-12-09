@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
-import { GYM_GROUPS, HOME_GROUP_LIST } from '@/data/exercises';
+import { GYM_GROUPS } from '@/data/exercises';
+import { availableIn } from '@/domain/compat';
 import { englishName, equipmentLabel, groupLabel, levelLabel, muscleLabel } from '@/data/localize';
 import { uid } from '@/domain/id';
-import type { Exercise, ExerciseGroup, ExerciseKind, ID, Muscle } from '@/domain/types';
+import type { Env, Exercise, ExerciseGroup, ExerciseKind, GymGroup, ID, Muscle } from '@/domain/types';
 import { ExerciseThumb } from '@/features/library/figure/Figure';
 import { joinList, t } from '@/i18n';
-import { useAllExercises } from '@/store/selectors';
+import { useCompatibleExercises, useTrainingPrefs } from '@/store/selectors';
 import { useData } from '@/store/useData';
 import { Chips, Segmented } from '@/ui/controls';
 import { toast } from '@/ui/dialogs';
@@ -13,7 +14,7 @@ import { Icon } from '@/ui/Icon';
 import { Sheet } from '@/ui/Sheet';
 import './exercises.css';
 
-type Filter = 'all' | 'recent' | ExerciseGroup;
+type Filter = 'all' | 'recent' | 'custom' | Env | GymGroup;
 
 /** Search across the localised and English name, muscles, equipment and category. */
 export function matchesQuery(e: Exercise, q: string): boolean {
@@ -53,7 +54,9 @@ export function ExercisePicker({
   multi?: boolean;
   title?: string;
 }) {
-  const all = useAllExercises();
+  // Only exercises that fit where the user trains (and their own); see domain/compat.ts.
+  const all = useCompatibleExercises();
+  const prefs = useTrainingPrefs();
   const workouts = useData((s) => s.workouts);
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
@@ -74,16 +77,25 @@ export function ExercisePicker({
     { value: 'all', label: t('picker.all') },
     ...(recentIds.length ? [{ value: 'recent' as Filter, label: t('picker.recent') }] : []),
     ...(hasCustom ? [{ value: 'custom' as Filter, label: t('picker.custom') }] : []),
-    ...[...GYM_GROUPS, ...HOME_GROUP_LIST].map((g) => ({ value: g as Filter, label: groupLabel(g) })),
+    // Training in both places: narrow to what works at the gym or at home.
+    ...(prefs?.place === 'both'
+      ? [
+          { value: 'gym' as Filter, label: t('lib.gym') },
+          { value: 'home' as Filter, label: t('lib.home') },
+        ]
+      : []),
+    ...GYM_GROUPS.map((g) => ({ value: g as Filter, label: groupLabel(g as ExerciseGroup) })),
   ];
 
   const list = useMemo(() => {
     let base = all;
     if (filter === 'recent') base = recentIds.map((id) => all.find((e) => e.id === id)).filter((e): e is Exercise => !!e);
-    else if (filter !== 'all') base = all.filter((e) => e.group === filter || e.homeGroup === filter);
+    else if (filter === 'custom') base = all.filter((e) => e.custom);
+    else if (filter === 'gym' || filter === 'home') base = all.filter((e) => !e.custom && availableIn(e, filter, prefs?.gear ?? []));
+    else if (filter !== 'all') base = all.filter((e) => e.area === filter);
     const r = base.filter((e) => matchesQuery(e, q));
     return filter === 'recent' ? r : [...r].sort((a, b) => a.name.localeCompare(b.name));
-  }, [all, filter, q, recentIds]);
+  }, [all, filter, q, recentIds, prefs]);
 
   const reset = () => {
     setQ('');

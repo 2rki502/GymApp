@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { isCompatible, suggestAlternatives, swapInRoutine } from '@/domain/compat';
 import { formatClock } from '@/domain/dates';
 import { uid } from '@/domain/id';
 import type { AccentColor, Routine, RoutineExercise } from '@/domain/types';
@@ -7,10 +8,11 @@ import { ExerciseThumb } from '@/features/library/figure/Figure';
 import { startRoutine } from '@/features/session/actions';
 import { t } from '@/i18n';
 import { goBack } from '@/lib/router';
-import { useExerciseLookup } from '@/store/selectors';
+import { whyNot } from '@/features/prefs/Prefs';
+import { useAllExercises, useExerciseLookup, useTrainingPrefs } from '@/store/selectors';
 import { useData } from '@/store/useData';
 import { EmptyState, Stepper } from '@/ui/controls';
-import { confirm, toast } from '@/ui/dialogs';
+import { actionSheet, confirm, toast } from '@/ui/dialogs';
 import { Icon } from '@/ui/Icon';
 import { Screen } from '@/ui/Screen';
 import './workouts.css';
@@ -34,6 +36,8 @@ export function RoutineEditorScreen({ id }: { id: string }) {
         updatedAt: new Date().toISOString(),
       },
   );
+  const prefs = useTrainingPrefs();
+  const all = useAllExercises();
   const [picking, setPicking] = useState(false);
   const [dirty, setDirty] = useState(false);
 
@@ -49,6 +53,17 @@ export function RoutineEditorScreen({ id }: { id: string }) {
     if (j < 0 || j >= list.length) return;
     [list[i], list[j]] = [list[j], list[i]];
     patch({ exercises: list });
+  };
+
+  /** Offer swaps for an exercise that doesn't fit; nothing changes unless one is picked. */
+  const offerSwap = (itemId: string, exerciseId: string) => {
+    const from = lookup(exerciseId);
+    const swaps = suggestAlternatives(from, all, prefs, 4, new Set(draft.exercises.map((e) => e.exerciseId)));
+    actionSheet({
+      title: t('prefs.swapFor', { name: from.name }),
+      message: prefs ? whyNot(from, prefs) : undefined,
+      actions: swaps.map((to) => ({ label: to.name, onSelect: () => patch(swapInRoutine(draft, itemId, to, from)) })),
+    });
   };
 
   const valid = draft.name.trim().length > 0 && draft.exercises.length > 0;
@@ -124,6 +139,12 @@ export function RoutineEditorScreen({ id }: { id: string }) {
                     </button>
                   </div>
                 </div>
+                {prefs && !isCompatible(ex, prefs) && (
+                  <p className="re-misfit">
+                    <Icon name="warning" size={13} /> {whyNot(ex, prefs)}
+                    <button onClick={() => offerSwap(e.id, e.exerciseId)}>{t('prefs.swap')}</button>
+                  </p>
+                )}
                 <div className="re-fields">
                   <label>
                     <span>{t('re.sets')}</span>

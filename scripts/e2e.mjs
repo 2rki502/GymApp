@@ -86,7 +86,21 @@ await check('nutrition onboarding calculates personal targets', async () => {
   await shot('onboarding-goal');
   await page.getByRole('radio', { name: /Lose Weight/ }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
-  // Training split is required; Push/Pull/Legs starts with Push today.
+  // Where you train, then home equipment (asked because "Both" includes home), then experience.
+  await page.getByText('Where do you prefer to work out?').waitFor();
+  await page.getByRole('radio', { name: /Both/ }).click();
+  await shot('onboarding-place');
+  await page.getByRole('button', { name: 'Continue' }).click();
+  for (const g of ['Dumbbells', 'Resistance bands', 'Pull-up bar']) await page.getByRole('checkbox', { name: g }).click();
+  await shot('onboarding-gear');
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('radio', { name: /Intermediate/ }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  // Training split is required; training at both places offers a gym or a home plan.
+  await page.getByRole('tab', { name: 'Gym plan' }).waitFor();
+  // The level's program is recommended first.
+  await page.locator('.choice').first().getByText('Recommended').waitFor();
+  // Push/Pull/Legs starts with Push today.
   await page.getByRole('radio', { name: /Push \/ Pull \/ Legs/ }).click();
   await page.locator('.week-plan').waitFor();
   await shot('onboarding-split');
@@ -218,7 +232,9 @@ await check('home library filters by muscle, shows levels and alternatives', asy
 await check('add another program from split presets', async () => {
   await tab('Workouts');
   await page.getByRole('tab', { name: 'Splits' }).click();
-  await page.getByRole('button', { name: /Upper \/ Lower/ }).click();
+  // Training at both places lists gym and home versions of each program.
+  await page.getByRole('heading', { name: 'At home' }).waitFor();
+  await page.getByRole('button', { name: /Upper \/ Lower/ }).first().click();
   await confirmAlert('Add Program');
   await page.getByText('Active', { exact: true }).waitFor();
   await shot('splits');
@@ -460,7 +476,7 @@ await check('switch to Arabic (RTL) and back', async () => {
   await shot('arabic');
   await profile('الرئيسية');
   await page.getByRole('tab', { name: 'English' }).click();
-  await page.getByText('Preferences').waitFor();
+  await page.getByText('Preferences', { exact: true }).waitFor();
 });
 
 await check('switch to imperial units', async () => {
@@ -471,6 +487,100 @@ await check('switch to imperial units', async () => {
   await page.getByText(/lb/).first().waitFor();
   await profile();
   await page.getByRole('tab', { name: 'kg · cm' }).click();
+});
+
+await check('workout preferences personalise the whole app', async () => {
+  const libSearch = async (q) => {
+    await page.getByPlaceholder('Search exercises or muscles').fill(q);
+    await wait(150);
+  };
+  const libHas = (name) => page.locator('.lib-card', { has: page.locator('.lib-name', { hasText: new RegExp(`^${name}$`) }) }).count();
+  const workoutsBefore = await page.evaluate(() => JSON.parse(localStorage.getItem('forge:data')).state.workouts.length);
+  const routinesBefore = await page.evaluate(() => JSON.parse(localStorage.getItem('forge:data')).state.routines.length);
+
+  // Settings → Workout Preferences → train at home only.
+  await profile();
+  await page.locator('.group-title', { hasText: 'Workout Preferences' }).waitFor();
+  await shot('profile-workout-prefs');
+  await page.getByRole('button', { name: /Where you train/ }).click();
+  await page.locator('.sheet').getByRole('radio', { name: /At Home/ }).click();
+  await page.getByText('Workout preferences updated').waitFor();
+  // Gym programs in saved routines don't fit at home: the user is told, nothing is changed yet.
+  await page.getByText("Some routines don't fit").waitFor();
+  await confirmAlert('Review swaps');
+  await page.locator('.conflict-item').first().waitFor();
+  await shot('routine-check');
+  const first = await page.locator('.conflict-item strong').first().innerText();
+  await page.locator('.conflict-item').first().locator('.swap-chip').first().click();
+  await page.getByText(new RegExp(`Swapped ${first} for`)).waitFor();
+  await page.locator('.sheet', { hasText: 'Routine check' }).getByRole('button', { name: 'Done' }).click();
+  await wait(350);
+
+  // Library: one Home section, filtered by equipment; gym machines and barbell lifts are gone.
+  await tab('Library');
+  if (await page.getByRole('tab', { name: 'Gym', exact: true }).count()) throw new Error('gym section still shown');
+  await page.locator('.env-line', { hasText: 'Home' }).waitFor();
+  await libSearch('bench press');
+  if (await libHas('Barbell Bench Press')) throw new Error('barbell bench press shown at home without a barbell');
+  await libSearch('pulldown');
+  if (await libHas('Lat Pulldown')) throw new Error('cable lat pulldown shown at home');
+  if (!(await libHas('Band Lat Pulldown'))) throw new Error('band pulldown missing');
+  await libSearch('pull-up');
+  if (!(await libHas('Pull-Up'))) throw new Error('pull-up missing with a pull-up bar');
+  await libSearch('');
+  await shot('library-home-only');
+
+  // Bodyweight only: pull-ups and dumbbell work disappear, push-ups stay.
+  await page.locator('.env-line').click();
+  await page.locator('.sheet').getByRole('checkbox', { name: /No equipment/ }).click();
+  await page.locator('.sheet').getByRole('button', { name: 'Save' }).click();
+  await page.getByText('Workout preferences updated').waitFor();
+  if (await page.locator('.alert-actions').count()) await confirmAlert('Later');
+  await wait(300);
+  await libSearch('pull-up');
+  if (await libHas('Pull-Up')) throw new Error('pull-up shown without a bar');
+  await libSearch('push-up');
+  if (!(await libHas('Push-Up'))) throw new Error('push-up missing');
+  await libSearch('');
+  if (await page.locator('.chips').getByRole('tab', { name: 'Dumbbell & Kettlebell' }).count()) throw new Error('dumbbell group shown without dumbbells');
+
+  // The picker for custom workouts follows the same rules.
+  await tab('Workouts');
+  await page.getByRole('tab', { name: 'Routines' }).click();
+  await page.locator('.wk-compat').waitFor();
+  await shot('routines-misfit');
+  await page.getByRole('button', { name: 'New routine' }).click();
+  await page.getByRole('button', { name: /Add Exercises/ }).click();
+  await page.getByPlaceholder('Search exercises').fill('leg press');
+  await page.getByText(/No exercises match/).waitFor();
+  await page.locator('.sheet').getByRole('button', { name: 'Cancel' }).click();
+  await wait(300);
+  await page.getByRole('button', { name: 'Cancel' }).click();
+
+  // Programs are rebuilt for bodyweight at home.
+  await page.getByRole('tab', { name: 'Splits' }).click();
+  await page.getByRole('button', { name: /Push \/ Pull \/ Legs · Home/ }).waitFor();
+  if (await page.getByRole('heading', { name: 'At the gym' }).count()) throw new Error('gym programs shown to a home user');
+
+  // Saved across a reload; history and routines untouched.
+  await page.goto(`${BASE}/?prefs=1`);
+  await tab('Library');
+  await page.locator('.env-line', { hasText: 'No equipment' }).waitFor();
+  const state = await page.evaluate(() => JSON.parse(localStorage.getItem('forge:data')).state);
+  if (state.settings.workoutPlace !== 'home' || state.settings.homeGear.join() !== 'none') throw new Error('preferences not saved');
+  if (state.workouts.length !== workoutsBefore || state.routines.length !== routinesBefore) throw new Error('history or routines changed');
+
+  // Back to both places with the original equipment for the remaining checks.
+  await profile();
+  await page.getByRole('button', { name: /Where you train/ }).click();
+  await page.locator('.sheet').getByRole('radio', { name: /Both/ }).click();
+  await page.getByText('Workout preferences updated').waitFor();
+  if (await page.locator('.alert-actions').count()) await confirmAlert('Later');
+  await page.getByRole('button', { name: /Home equipment/ }).click();
+  for (const g of ['Dumbbells', 'Resistance bands', 'Pull-up bar']) await page.locator('.sheet').getByRole('checkbox', { name: g }).click();
+  await page.locator('.sheet').getByRole('button', { name: 'Save' }).click();
+  await page.getByText('Workout preferences updated').waitFor();
+  if (await page.locator('.alert-actions').count()) await confirmAlert('Later');
 });
 
 await check('library animation is drawn', async () => {

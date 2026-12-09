@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { EXERCISES } from '@/data/exercises';
 import { localizeExercise } from '@/data/localize';
 import { toLocalDate, weekdayIndex } from '@/domain/dates';
+import { isCompatible, prefsOf, routineConflicts, type TrainingPrefs } from '@/domain/compat';
 import { computePRs } from '@/domain/metrics';
 import type { Exercise, ID, Routine, Workout } from '@/domain/types';
 import { t } from '@/i18n';
@@ -44,6 +45,37 @@ export function useExerciseLookup(): ExerciseLookup {
 export function useAllExercises(): Exercise[] {
   const custom = useData((s) => s.customExercises);
   return useMemo(() => [...EXERCISES.map(localizeExercise), ...custom], [custom]);
+}
+
+/** Where the user trains, their home gear and experience (null until onboarding sets them). */
+export function useTrainingPrefs(): TrainingPrefs | null {
+  const place = useData((s) => s.settings.workoutPlace);
+  const gear = useData((s) => s.settings.homeGear);
+  const level = useData((s) => s.settings.experience);
+  return useMemo(() => prefsOf({ workoutPlace: place, homeGear: gear, experience: level }), [place, gear, level]);
+}
+
+/** Library + custom exercises that fit the user's preferences. */
+export function useCompatibleExercises(): Exercise[] {
+  const all = useAllExercises();
+  const prefs = useTrainingPrefs();
+  return useMemo(() => all.filter((e) => isCompatible(e, prefs)), [all, prefs]);
+}
+
+/** Saved routines containing exercises the user can't do with their current preferences. */
+export function useRoutineConflicts() {
+  const routines = useData((s) => s.routines);
+  const all = useAllExercises();
+  const lookup = useExerciseLookup();
+  const prefs = useTrainingPrefs();
+  return useMemo(() => routineConflicts(routines, lookup, all, prefs), [routines, lookup, all, prefs]);
+}
+
+/** The same check outside React, from the latest saved state (after a preference change). */
+export function conflictsNow() {
+  const { customExercises, routines, settings } = useData.getState();
+  const all = [...EXERCISES.map(localizeExercise), ...customExercises];
+  return routineConflicts(routines, makeLookup(customExercises), all, prefsOf(settings));
 }
 
 /** PR events and all-time bests, recomputed only when history changes. */

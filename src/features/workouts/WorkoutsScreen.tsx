@@ -1,14 +1,13 @@
 import { useMemo } from 'react';
 import { startOn } from '@/domain/schedule';
-import { localizePreset } from '@/data/localize';
-import { SPLIT_PRESETS } from '@/data/templates';
+import { programSets, recommendedProgramId } from '@/data/plans';
 import { formatDuration, formatLongDate, formatMonth, weekdayIndex, weekdayLetter, weekdayShort } from '@/domain/dates';
 import { workoutDurationSec, workoutSetCount } from '@/domain/metrics';
 import type { Routine, Workout } from '@/domain/types';
 import { startEmptyWorkout, startRoutine } from '@/features/session/actions';
 import { getLang, joinList, t } from '@/i18n';
 import { navigate } from '@/lib/router';
-import { sortedWorkouts, useExerciseLookup, usePRs } from '@/store/selectors';
+import { sortedWorkouts, useExerciseLookup, usePRs, useRoutineConflicts, useTrainingPrefs } from '@/store/selectors';
 import { useData } from '@/store/useData';
 import { useUI } from '@/store/useUI';
 import { EmptyState, Segmented } from '@/ui/controls';
@@ -59,6 +58,8 @@ export function WorkoutsScreen() {
 
 function RoutinesTab() {
   const routines = useData((s) => s.routines);
+  const conflicts = useRoutineConflicts();
+  const misfits = useMemo(() => new Map(conflicts.map((c) => [c.routine.id, c.items.length])), [conflicts]);
   const workouts = useData((s) => s.workouts);
   const lastDone = useMemo(() => {
     const m = new Map<string, string>();
@@ -79,6 +80,15 @@ function RoutinesTab() {
       </button>
 
       <h2 className="wk-section">{t('wk.myRoutines')}</h2>
+      {conflicts.length > 0 && (
+        <p className="compat-note wk-compat">
+          <Icon name="warning" size={16} />
+          <span>
+            {t('wk.conflicts', { n: conflicts.length })}{' '}
+            <button onClick={() => useUI.getState().set({ conflictsOpen: true })}>{t('prefs.review')}</button>
+          </span>
+        </p>
+      )}
       {routines.length === 0 ? (
         <EmptyState
           icon="layers"
@@ -98,7 +108,7 @@ function RoutinesTab() {
       ) : (
         <div className="routine-list">
           {routines.map((r) => (
-            <RoutineCard key={r.id} r={r} last={lastDone.get(r.id)} />
+            <RoutineCard key={r.id} r={r} last={lastDone.get(r.id)} misfits={misfits.get(r.id) ?? 0} />
           ))}
         </div>
       )}
@@ -106,7 +116,7 @@ function RoutinesTab() {
   );
 }
 
-function RoutineCard({ r, last }: { r: Routine; last?: string }) {
+function RoutineCard({ r, last, misfits }: { r: Routine; last?: string; misfits: number }) {
   const lookup = useExerciseLookup();
   const dup = useData((s) => s.duplicateRoutine);
   const del = useData((s) => s.deleteRoutine);
@@ -139,6 +149,11 @@ function RoutineCard({ r, last }: { r: Routine; last?: string }) {
           {t('n.exercises', { n: r.exercises.length })} · {t('n.sets', { n: sets })}
           {last ? ` · ${t('wk.lastDone', { date: getLang() === 'en' ? lastText.toLowerCase() : lastText })}` : ''}
         </p>
+        {misfits > 0 && (
+          <p className="routine-misfit">
+            <Icon name="warning" size={13} /> {t('wk.misfits', { n: misfits })}
+          </p>
+        )}
       </button>
       <div className="routine-actions">
         <button className="icon-btn" onClick={menu} aria-label={t('editor.options', { name: r.name })}>
@@ -243,6 +258,10 @@ export function HistoryCard({ w }: { w: Workout }) {
 
 function SplitsTab() {
   const { splits, routines, settings, updateSettings, applySplitPreset } = useData();
+  const prefs = useTrainingPrefs();
+  // Programs are built for where the user trains and what they own (see data/plans.ts).
+  const sets = useMemo(() => programSets(prefs), [prefs]);
+  const best = recommendedProgramId(prefs?.level ?? null);
   const today = weekdayIndex(new Date());
   const name = (id: string | null) => (id ? routines.find((r) => r.id === id)?.name ?? '—' : t('wk.rest'));
 
@@ -279,37 +298,45 @@ function SplitsTab() {
 
       <h2 className="wk-section">{t('wk.programTemplates')}</h2>
       <p className="muted wk-hint">{t('wk.programHint')}</p>
-      <div className="preset-list">
-        {SPLIT_PRESETS.map(localizePreset).map((p) => (
-          <button
-            key={p.id}
-            className="card card-tappable preset"
-            onClick={async () => {
-              const ok = await confirm({
-                title: t('wk.useTitle', { name: p.name }),
-                message: t('wk.useMsg', { n: p.routines.length, names: joinList(p.routines.map((r) => r.name)) }),
-                confirmLabel: t('wk.addProgram'),
-              });
-              if (ok) {
-                applySplitPreset({ ...p, days: startOn(p.days, weekdayIndex(new Date())) });
-                toast(t('wk.nowActive', { name: p.name }), 'success');
-              }
-            }}
-          >
-            <div>
-              <strong>{p.name}</strong>
-              <span className="muted">{p.description}</span>
-            </div>
-            <div className="preset-days">
-              {startOn(p.days, weekdayIndex(new Date())).map((d, i) => (
-                <span key={i} className={d ? 'is-train' : ''} title={weekdayShort(i)}>
-                  {weekdayLetter(i)}
-                </span>
-              ))}
-            </div>
-          </button>
-        ))}
-      </div>
+      {sets.map(({ env, programs }) => (
+        <section key={env} className="env-fade">
+          {sets.length > 1 && <h3 className="wk-subsection">{t(env === 'gym' ? 'plan.gymPrograms' : 'plan.homePrograms')}</h3>}
+          <div className="preset-list">
+            {programs.map((p) => (
+              <button
+                key={p.id}
+                className="card card-tappable preset"
+                onClick={async () => {
+                  const ok = await confirm({
+                    title: t('wk.useTitle', { name: p.name }),
+                    message: t('wk.useMsg', { n: p.routines.length, names: joinList(p.routines.map((r) => r.name)) }),
+                    confirmLabel: t('wk.addProgram'),
+                  });
+                  if (ok) {
+                    applySplitPreset({ ...p, days: startOn(p.days, weekdayIndex(new Date())) });
+                    toast(t('wk.nowActive', { name: p.name }), 'success');
+                  }
+                }}
+              >
+                <div>
+                  <strong>
+                    {p.name}
+                    {p.id.startsWith(best) && prefs?.level && <em className="ob-rec">{t('plan.recommended')}</em>}
+                  </strong>
+                  <span className="muted">{p.description}</span>
+                </div>
+                <div className="preset-days">
+                  {startOn(p.days, weekdayIndex(new Date())).map((d, i) => (
+                    <span key={i} className={d ? 'is-train' : ''} title={weekdayShort(i)}>
+                      {weekdayLetter(i)}
+                    </span>
+                  ))}
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
+      ))}
     </>
   );
 }

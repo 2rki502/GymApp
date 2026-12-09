@@ -48,6 +48,9 @@ export function defaultSettings(): Settings {
     restSound: true,
     goalWeight: null,
     activeSplitId: null,
+    workoutPlace: null,
+    homeGear: [],
+    experience: null,
     createdAt: new Date().toISOString(),
   };
 }

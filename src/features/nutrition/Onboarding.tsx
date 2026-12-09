@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
-import { localizePreset } from '@/data/localize';
-import { SPLIT_PRESETS, type SplitPreset } from '@/data/templates';
+import { programsFor, recommendedProgramId } from '@/data/plans';
+import type { SplitPreset } from '@/data/templates';
+import type { Env, HomeGear, Level, WorkoutPlace } from '@/domain/types';
+import { GearPicker, LevelPicker, PlacePicker } from '@/features/prefs/Prefs';
 import { weekdayIndex, weekdayLetter, weekdayName } from '@/domain/dates';
 import { customPreset, startOn, trainingDayCount } from '@/domain/schedule';
 import { calcTargets } from '@/domain/nutrition';
@@ -16,20 +18,36 @@ import { checkAbout, checkBody, convertDraft, initialDraft, parseDraft, savePlan
 import './nutrition.css';
 
 /**
- * First-run questionnaire: goal → training split → about you → measurements → activity → targets.
- * Shown instead of the app until it is complete; there is no skip, because the app is built
- * around a plan. `steps` is only what this user still needs (e.g. just the split).
+ * First-run questionnaire: goal → where you train → home equipment → experience → training split
+ * → about you → measurements → activity → targets. Shown instead of the app until it is complete;
+ * there is no skip, because the app is built around a plan. `steps` is only what this user still
+ * needs (e.g. just where they train); the equipment step is skipped for gym-only training.
  */
-export function Onboarding({ steps }: { steps: OnboardingStep[] }) {
+export function Onboarding({ steps: allSteps }: { steps: OnboardingStep[] }) {
   const units = useData((s) => s.settings.units);
   const language = useData((s) => s.settings.language);
+  const saved = useData((s) => s.settings);
   const updateSettings = useData((s) => s.updateSettings);
   const [step, setStep] = useState(0);
   const [draft, setDraft] = useState<PlanDraft>(initialDraft);
+  // Workout preferences: they decide which programs (and exercises) are offered.
+  const [place, setPlace] = useState<WorkoutPlace | null>(saved.workoutPlace);
+  const [gear, setGear] = useState<HomeGear[]>(saved.homeGear);
+  const [level, setLevel] = useState<Level | null>(saved.experience);
+  // Training at both: choose which environment the weekly plan is built for.
+  const [planEnv, setPlanEnv] = useState<Env>(place === 'home' ? 'home' : 'gym');
+  const env: Env = place === 'both' ? planEnv : place === 'home' ? 'home' : 'gym';
+  const steps = allSteps.filter((s) => s !== 'gear' || place !== 'gym');
   // The training plan: which program was picked, and the actual week (Monday-first) it maps to.
   const [presetId, setPresetId] = useState<string | null>(null);
   const [week, setWeek] = useState<(string | null)[]>(EMPTY_WEEK);
-  const presets = useMemo(() => SPLIT_PRESETS.map(localizePreset), []);
+  const presets = useMemo(() => {
+    const list = programsFor({ env, gear, level });
+    // The program that suits this experience level goes first.
+    const best = recommendedProgramId(level);
+    return [...list.filter((p) => p.id.startsWith(best)), ...list.filter((p) => !p.id.startsWith(best))];
+  }, [env, gear, level]);
+  const recommended = presets[0]?.id ?? null;
   const pickPlan = (id: string) => {
     setPresetId(id);
     const p = presets.find((x) => x.id === id);
@@ -54,6 +72,9 @@ export function Onboarding({ steps }: { steps: OnboardingStep[] }) {
     : name === 'about' ? draft.sex !== null && draft.age !== ''
     : name === 'body' ? draft.height !== '' && draft.weight !== ''
     : name === 'activity' ? draft.activity !== null
+    : name === 'place' ? place !== null
+    : name === 'gear' ? gear.length > 0
+    : name === 'level' ? level !== null
     : name === 'split' ? presetId !== null && trainingDayCount(week) > 0
     : targets !== null;
 
@@ -62,7 +83,10 @@ export function Onboarding({ steps }: { steps: OnboardingStep[] }) {
     if (check && !check.ok) return toast(check.error, 'error');
     if (!isLast) return setStep(step + 1);
     if (name === 'result' && !parsed?.ok) return;
-    // Save the split first: saving nutrition last is what lets the app open.
+    // Preferences first (the split is built from them); saving nutrition last is what lets the app open.
+    if (steps.includes('place') && place && level) {
+      updateSettings({ workoutPlace: place, homeGear: place === 'gym' ? saved.homeGear : gear, experience: level });
+    }
     if (steps.includes('split') && presetId) {
       const base = presets.find((p) => p.id === presetId);
       // Save the week as the user arranged it; only the workouts it actually uses are created.
@@ -74,8 +98,8 @@ export function Onboarding({ steps }: { steps: OnboardingStep[] }) {
     navigate('/');
   };
 
-  const title = { goal: 'ob.goalTitle', split: 'ob.splitTitle', about: 'ob.aboutTitle', body: 'ob.bodyTitle', activity: 'ob.activityTitle', result: 'ob.resultTitle' } as const;
-  const sub = { goal: 'ob.goalSub', split: 'ob.splitSub', about: 'ob.aboutSub', body: 'ob.bodySub', activity: 'ob.activitySub', result: 'ob.resultSub' } as const;
+  const title = { goal: 'ob.goalTitle', place: 'ob.placeTitle', gear: 'ob.gearTitle', level: 'ob.levelTitle', split: 'ob.splitTitle', about: 'ob.aboutTitle', body: 'ob.bodyTitle', activity: 'ob.activityTitle', result: 'ob.resultTitle' } as const;
+  const sub = { goal: 'ob.goalSub', place: 'ob.placeSub', gear: 'ob.gearSub', level: 'ob.levelSub', split: 'ob.splitSub', about: 'ob.aboutSub', body: 'ob.bodySub', activity: 'ob.activitySub', result: 'ob.resultSub' } as const;
 
   return (
     <div className="ob">
@@ -114,9 +138,28 @@ export function Onboarding({ steps }: { steps: OnboardingStep[] }) {
           <p className="ob-sub">{t(sub[name])}</p>
 
           {name === 'goal' && <GoalPicker value={draft.goal} onChange={(goal) => set({ goal })} />}
+          {name === 'place' && <PlacePicker value={place} onChange={setPlace} />}
+          {name === 'gear' && <GearPicker value={gear} onChange={setGear} />}
+          {name === 'level' && <LevelPicker value={level} onChange={setLevel} />}
           {name === 'split' && (
             <>
-              <SplitPicker presets={presets} value={presetId} onChange={pickPlan} />
+              {place === 'both' && (
+                <div className="ob-plan-env">
+                  <Segmented
+                    value={planEnv}
+                    onChange={(v) => {
+                      setPlanEnv(v);
+                      setPresetId(null);
+                      setWeek(EMPTY_WEEK);
+                    }}
+                    options={[
+                      { value: 'gym', label: t('plan.forGym') },
+                      { value: 'home', label: t('plan.forHome') },
+                    ]}
+                  />
+                </div>
+              )}
+              <SplitPicker presets={presets} value={presetId} onChange={pickPlan} recommended={recommended} />
               {presetId && (
                 <WeekPlanner
                   week={week}
@@ -182,7 +225,17 @@ function allWorkouts(presets: SplitPreset[]): SplitPreset['routines'] {
 }
 
 /** The programs plus "Build my own". Each card's strip shows the week as it would start today. */
-function SplitPicker({ presets, value, onChange }: { presets: SplitPreset[]; value: string | null; onChange: (id: string) => void }) {
+function SplitPicker({
+  presets,
+  value,
+  onChange,
+  recommended,
+}: {
+  presets: SplitPreset[];
+  value: string | null;
+  onChange: (id: string) => void;
+  recommended: string | null;
+}) {
   const today = weekdayIndex(new Date());
   const options = [
     ...presets.map((p) => ({ id: p.id, icon: 'calendar' as const, title: p.name, text: p.description, days: startOn(p.days, today) })),
@@ -198,7 +251,10 @@ function SplitPicker({ presets, value, onChange }: { presets: SplitPreset[]; val
               <Icon name={o.icon} size={20} stroke={2.2} />
             </span>
             <span className="choice-main">
-              <strong>{o.title}</strong>
+              <strong>
+                {o.title}
+                {o.id === recommended && <em className="ob-rec">{t('plan.recommended')}</em>}
+              </strong>
               <span>{o.text}</span>
               {o.days && (
                 <span className="split-week" aria-hidden="true">

@@ -10,6 +10,7 @@ import { Onboarding } from '@/features/nutrition/Onboarding';
 import { LibraryScreen } from '@/features/library/Library';
 import { TemplateDetailScreen } from '@/features/library/TemplateDetail';
 import { HomeScreen } from '@/features/home/Home';
+import { PrefsSheets } from '@/features/prefs/Prefs';
 import { ProfileScreen } from '@/features/profile/Profile';
 import { ProgressScreen } from '@/features/progress/ProgressScreen';
 import { ExerciseProgressScreen } from '@/features/progress/StrengthTab';
@@ -62,8 +63,12 @@ export function App() {
   const signedIn = useAuth((s) => s.user !== null);
   const nutrition = useData((s) => s.nutrition);
   const activeSplitId = useData((s) => s.settings.activeSplitId);
+  const workoutPlace = useData((s) => s.settings.workoutPlace);
   const splits = useData((s) => s.splits);
-  const steps = useMemo(() => onboardingSteps({ nutrition, settings: { activeSplitId }, splits }), [nutrition, activeSplitId, splits]);
+  const steps = useMemo(
+    () => onboardingSteps({ nutrition, settings: { activeSplitId, workoutPlace }, splits }),
+    [nutrition, activeSplitId, workoutPlace, splits],
+  );
   if (AUTH_ENABLED && !signedIn) {
     return (
       <div className="app" key={lang}>
@@ -93,6 +98,7 @@ export function App() {
       </ErrorBoundary>
       <SummarySheet />
       <ExercisePeekSheet />
+      <PrefsSheets />
       <RestWatcher />
       <DialogHost />
     </div>

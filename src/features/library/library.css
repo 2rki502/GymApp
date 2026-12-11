@@ -437,3 +437,12 @@
 .guide-compat {
   margin: 12px 0 0;
 }
+
+/* What a library routine trains, when its name doesn't already say so. */
+.tpl-kind {
+  position: relative;
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.85;
+}
+

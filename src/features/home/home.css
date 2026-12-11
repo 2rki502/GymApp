@@ -498,3 +498,46 @@
   background: color-mix(in srgb, var(--orange) 18%, transparent);
   color: var(--orange);
 }
+
+/* Rest day: a gentle stretch suggestion under the extra-workout button. */
+.today-stretch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--fill-soft);
+  color: inherit;
+  text-align: start;
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+.today-stretch:active {
+  transform: scale(0.98);
+  opacity: 0.85;
+}
+.today-stretch-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: rgba(90, 200, 190, 0.18);
+  color: var(--teal);
+  flex: none;
+}
+.today-stretch-main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.today-stretch-main strong {
+  font-size: 15px;
+}
+.today-stretch-main span {
+  font-size: 13px;
+  opacity: 0.7;
+}
+

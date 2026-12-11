@@ -1204,6 +1204,63 @@ export const PATTERNS: Record<string, Pattern> = {
       seated({ t: 172, ua: 10, fa: 150, sh: 20, ft: 110 }),
     ],
   },
+  // ── Stretching & mobility: slow holds with a gentle breathing movement ─────
+  // Child's pose: kneeling, hips back toward the heels, chest down, arms long in front.
+  childs_pose: {
+    view: 'side', anchor: 'knee', at: [80, FOOT_Y], ms: 2200, hold: 600, lock: ['wrist', 'wrist2'],
+    frames: [
+      { t: 88, n: 80, ua: 76, fa: 76, th: 62, sh: -90, ft: -90 },
+      { t: 80, n: 70, ua: 72, fa: 72, th: 58, sh: -90, ft: -90 },
+    ],
+  },
+  // Cat-cow: on all fours, the spine rounds up (cat) and sags with the chest lifted (cow).
+  cat_cow: {
+    view: 'side', anchor: 'knee', at: [80, FOOT_Y], ms: 1800, hold: 500, lock: { wrist: [118, FOOT_Y], wrist2: [118, FOOT_Y] },
+    frames: [
+      kneelHinge({ t: 125, ub: 92, n: 52 }),
+      kneelHinge({ t: 98, ub: 112, n: 132 }),
+    ],
+  },
+  // Cobra: hips stay down while the arms press the chest up into a gentle back bend.
+  cobra_stretch: {
+    view: 'side', anchor: 'hip', at: [92, 144], ms: 1800, hold: 700, lock: { wrist: [120, FOOT_Y], wrist2: [120, FOOT_Y] },
+    frames: [
+      { t: 92, ub: 100, n: 104, ua: -150, fa: 20, th: -90, sh: -90, ft: -90 },
+      { t: 108, ub: 148, n: 156, ua: -10, fa: 10, th: -90, sh: -90, ft: -90 },
+    ],
+  },
+  // Standing quad stretch: one heel held to the glutes, knees together, standing tall.
+  quad_stretch: {
+    view: 'side', anchor: 'ankle', at: STAND, ms: 2000, hold: 600,
+    frames: [
+      { ...stand, ua: 40, fa: 60, th2: 6, sh2: -140, ft2: -110, ua2: -26, fa2: -14 },
+      { ...stand, ua: 40, fa: 60, th2: -4, sh2: -148, ft2: -120, ua2: -34, fa2: -20 },
+    ],
+  },
+  // Seated hamstring stretch: legs long, hinge forward from the hips and reach for the feet.
+  hamstring_stretch: {
+    view: 'side', anchor: 'hip', at: [58, 146], ms: 2200, hold: 600,
+    frames: [
+      { t: 150, ub: 144, n: 140, ua: 104, fa: 100, th: 90, sh: 90, ft: 175 },
+      { t: 124, ub: 112, n: 104, ua: 96, fa: 92, th: 90, sh: 90, ft: 175 },
+    ],
+  },
+  // Kneeling hip flexor stretch: back knee down, front foot flat, hips shift forward.
+  hip_flexor_stretch: {
+    view: 'side', anchor: 'knee2', at: [70, FOOT_Y], ms: 2000, hold: 600, lock: { ankle: [116, FOOT_Y] },
+    frames: [
+      { t: 180, ...handsOnHips, th: 80, sh: -2, ft: 90, th2: -16, sh2: -90, ft2: -90 },
+      { t: 182, ...handsOnHips, th: 92, sh: -14, ft: 90, th2: -34, sh2: -90, ft2: -90 },
+    ],
+  },
+  // Chest opener: hands clasped behind, arms straight, shoulder blades together, chest up.
+  chest_opener: {
+    view: 'side', anchor: 'ankle', at: STAND, ms: 1800, hold: 700,
+    frames: [
+      { ...stand, ua: -16, fa: -16 },
+      { ...stand, t: 182, n: 186, ua: -38, fa: -36 },
+    ],
+  },
 };
 
 /** Fallback used for custom exercises without a pattern. */

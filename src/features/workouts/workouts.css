@@ -505,3 +505,24 @@
   color: var(--accent-fg);
   font-weight: 600;
 }
+
+/* Workout names inside a program card: what each day trains. */
+.wk-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 8px;
+}
+.wk-names i {
+  font-style: normal;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1;
+  padding: 5px 8px;
+  border-radius: 999px;
+  color: var(--c, var(--text));
+  background: rgba(127, 127, 127, 0.14);
+  background: color-mix(in srgb, var(--c, #888) 16%, transparent);
+  white-space: nowrap;
+}
+

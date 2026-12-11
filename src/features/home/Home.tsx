@@ -7,7 +7,8 @@ import { workoutDurationSec, workoutSetCount } from '@/domain/metrics';
 import { entriesOn, sumIntake } from '@/domain/nutrition';
 import { activeDays, comparePeriod, weeklyBuckets, weeklyStreak } from '@/domain/stats';
 import { fmtNumber, toDisplayWeight, weightUnit } from '@/domain/units';
-import { startEmptyWorkout, startRoutine } from '@/features/session/actions';
+import { startEmptyWorkout, startRoutine, startTemplate } from '@/features/session/actions';
+import { HOME_ROUTINES } from '@/data/templates';
 import { prLabel } from '@/features/session/Session';
 import { formatPR } from '@/features/progress/ProgressScreen';
 import { WeightSheet } from '@/features/progress/BodyTab';
@@ -172,6 +173,7 @@ function TodayCard() {
         <button className="btn today-btn" onClick={() => startEmptyWorkout()}>
           {t('home.extraWorkout')}
         </button>
+        <StretchRow />
       </div>
     );
   }
@@ -621,5 +623,23 @@ function QuickStart() {
         </button>
       </div>
     </>
+  );
+}
+
+const STRETCH = HOME_ROUTINES.find((r) => r.id === 'tpl-stretch')!;
+
+/** Rest days: a short full-body stretch, which suits recovery at home or at the gym. */
+function StretchRow() {
+  return (
+    <button className="today-stretch" onClick={() => startTemplate(STRETCH)}>
+      <span className="today-stretch-icon">
+        <Icon name="mat" size={18} stroke={2.2} />
+      </span>
+      <span className="today-stretch-main">
+        <strong>{t('home.stretchTitle')}</strong>
+        <span>{t('home.stretchSub', { n: STRETCH.minutes })}</span>
+      </span>
+      <Icon name="play" size={14} fill />
+    </button>
   );
 }

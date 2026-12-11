@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { programsFor, recommendedProgramId } from '@/data/plans';
+import { programsFor, programTier, recommendedProgramId } from '@/data/plans';
+import { WorkoutNames } from '@/features/workouts/WorkoutsScreen';
 import type { SplitPreset } from '@/data/templates';
 import type { Env, HomeGear, Level, WorkoutPlace } from '@/domain/types';
 import { GearPicker, LevelPicker, PlacePicker } from '@/features/prefs/Prefs';
@@ -60,7 +61,7 @@ export function Onboarding({ steps: allSteps }: { steps: OnboardingStep[] }) {
     const list = programsFor({ env, gear, level, goals, age });
     // The program that suits this experience level and these goals goes first.
     const best = recommendedProgramId(level, goals);
-    return [...list.filter((p) => p.id.startsWith(best)), ...list.filter((p) => !p.id.startsWith(best))];
+    return [...list.filter((p) => programTier(p.id) === best), ...list.filter((p) => programTier(p.id) !== best)];
     // Keyed on the goal values, not the object (it is rebuilt every render).
   }, [env, gear, level, goals?.primary, goals?.secondary, age]);
   const recommended = presets[0]?.id ?? null;
@@ -270,8 +271,8 @@ function SplitPicker({
 }) {
   const today = weekdayIndex(new Date());
   const options = [
-    ...presets.map((p) => ({ id: p.id, icon: 'calendar' as const, title: p.name, text: p.description, days: startOn(p.days, today) })),
-    { id: CUSTOM, icon: 'edit' as const, title: t('ob.custom'), text: t('ob.customSub'), days: null },
+    ...presets.map((p) => ({ id: p.id, icon: 'calendar' as const, title: p.name, text: p.description, days: startOn(p.days, today), routines: p.routines })),
+    { id: CUSTOM, icon: 'edit' as const, title: t('ob.custom'), text: t('ob.customSub'), days: null, routines: null },
   ];
   return (
     <div className="choices" role="radiogroup" aria-label={t('ob.splitTitle')}>
@@ -288,6 +289,7 @@ function SplitPicker({
                 {o.id === recommended && <em className="ob-rec">{t('plan.recommended')}</em>}
               </strong>
               <span>{o.text}</span>
+              {o.routines && <WorkoutNames routines={o.routines} />}
               {o.days && (
                 <span className="split-week" aria-hidden="true">
                   {o.days.map((d, i) => (

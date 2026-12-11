@@ -11,7 +11,7 @@ export type LocalDate = string;
 
 export type LibrarySection = 'gym' | 'home';
 
-export type GymGroup = 'chest' | 'back' | 'shoulders' | 'arms' | 'legs' | 'abs' | 'fullbody';
+export type GymGroup = 'chest' | 'back' | 'shoulders' | 'arms' | 'legs' | 'abs' | 'fullbody' | 'mobility';
 export type HomeGroup = 'bodyweight' | 'dumbbell' | 'barbell' | 'band' | 'noequipment';
 
 /** Where an exercise can be done. */

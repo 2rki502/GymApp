@@ -239,7 +239,7 @@ export const ar: Record<Key, Entry> = {
   'editor.colPrev': 'السابق',
   'editor.colReps': 'تكرار',
   'editor.colSecs': 'ثانية',
-  'editor.typeAria': 'المجموعة {label}، النوع: {type}. اضغط للتغيير',
+  'editor.setAria': 'المجموعة {label}',
   'editor.usePrev': 'استخدام القيم السابقة',
   'editor.weightAria': 'وزن المجموعة {label}',
   'editor.repsAria': 'تكرارات المجموعة {label}',
@@ -250,10 +250,6 @@ export const ar: Record<Key, Entry> = {
   'set.warmup': 'إ',
   'set.drop': 'ت',
   'set.failure': 'ف',
-  'setType.normal': 'عادية',
-  'setType.warmup': 'إحماء',
-  'setType.drop': 'تنازلية',
-  'setType.failure': 'حتى الفشل',
 
   // exercise picker / custom exercise
   'picker.newAria': 'تمرين مخصص جديد',

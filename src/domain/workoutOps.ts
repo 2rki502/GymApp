@@ -3,7 +3,7 @@
  * by history editing so both behave identically.
  */
 import { uid } from './id';
-import type { ExerciseKind, ExerciseLog, ID, Routine, SetLog, SetType, Workout } from './types';
+import type { ExerciseKind, ExerciseLog, ID, Routine, SetLog, Workout } from './types';
 
 export function newSet(partial: Partial<SetLog> = {}): SetLog {
   return { id: uid(), type: 'normal', weight: null, reps: null, duration: null, done: false, ...partial };
@@ -103,16 +103,6 @@ export function updateSet(w: Workout, exId: ID, setId: ID, patch: Partial<Omit<S
 
 export function removeSet(w: Workout, exId: ID, setId: ID): Workout {
   return mapExercise(w, exId, (e) => ({ ...e, sets: e.sets.filter((s) => s.id !== setId) }));
-}
-
-const SET_TYPE_CYCLE: SetType[] = ['normal', 'warmup', 'drop', 'failure'];
-export function cycleSetType(w: Workout, exId: ID, setId: ID): Workout {
-  return mapExercise(w, exId, (e) => ({
-    ...e,
-    sets: e.sets.map((s) =>
-      s.id === setId ? { ...s, type: SET_TYPE_CYCLE[(SET_TYPE_CYCLE.indexOf(s.type) + 1) % SET_TYPE_CYCLE.length] } : s,
-    ),
-  }));
 }
 
 /** Whether a set has enough data to be marked complete. */

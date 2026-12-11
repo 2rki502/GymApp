@@ -3,7 +3,7 @@ import { formatClock } from '@/domain/dates';
 import { e1rm, previousSets, type PersonalBests } from '@/domain/metrics';
 import { fromDisplayWeight, toDisplayWeight, weightUnit } from '@/domain/units';
 import {
-  addExercises, addSet, canComplete, cycleSetType, fillFromHint, moveExercise, planHint, removeExercise, removeSet,
+  addExercises, addSet, canComplete, fillFromHint, moveExercise, planHint, removeExercise, removeSet,
   replaceExercise, setRest, updateSet,
 } from '@/domain/workoutOps';
 import type { Exercise, ExerciseLog, ID, SetLog, SetType, UnitSystem, Workout } from '@/domain/types';
@@ -142,8 +142,8 @@ function RestPicker({ value, onChange }: { value: number; onChange: (v: number) 
   );
 }
 
+/** Sets are numbered. Older workouts may still hold warm-up, drop or failure sets: they keep their letter. */
 const TYPE_LETTER: Record<SetType, Key | null> = { normal: null, warmup: 'set.warmup', drop: 'set.drop', failure: 'set.failure' };
-const TYPE_NAME: Record<SetType, Key> = { normal: 'setType.normal', warmup: 'setType.warmup', drop: 'setType.drop', failure: 'setType.failure' };
 
 const ExerciseBlock = memo(function ExerciseBlock({
   log,
@@ -255,13 +255,9 @@ const ExerciseBlock = memo(function ExerciseBlock({
           return (
             <SwipeRow key={s.id} onDelete={() => onChange((w) => removeSet(w, log.id, s.id))}>
               <div className={`set-row ${s.done && mode === 'live' ? 'is-done' : ''} ${shake === s.id ? 'is-shake' : ''}`}>
-                <button
-                  className={`set-type set-type-${s.type}`}
-                  onClick={() => onChange((w) => cycleSetType(w, log.id, s.id))}
-                  aria-label={t('editor.typeAria', { label, type: t(TYPE_NAME[s.type]) })}
-                >
+                <span className={`set-type set-type-${s.type}`} aria-label={t('editor.setAria', { label })}>
                   {label}
-                </button>
+                </span>
                 <button
                   className="set-prev"
                   disabled={!prev}

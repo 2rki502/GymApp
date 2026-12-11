@@ -4,7 +4,7 @@ import { computePRs, e1rm, exerciseHistory, previousSets, workoutSetCount } from
 import { comparePeriod, weeklyBuckets, weeklyStreak } from './stats';
 import { fmtWeight, fromDisplayWeight, parseDecimal, toDisplayWeight } from './units';
 import {
-  addSet, canComplete, cycleSetType, fillFromHint, finalizeWorkout, moveExercise, newExerciseLog, newSet, newWorkout,
+  addSet, canComplete, fillFromHint, finalizeWorkout, moveExercise, newExerciseLog, newSet, newWorkout,
   parseRepTarget, planHint, removeSet, updateSet, workoutFromRoutine,
 } from './workoutOps';
 import type { ExerciseKind, Workout } from './types';
@@ -161,11 +161,10 @@ describe('workout ops', () => {
     expect(w.exercises[0].sets[1]).toMatchObject({ weight: 60, reps: 8, done: false });
   });
 
-  it('cycles set types and removes sets', () => {
+  it('adds normal sets and removes sets', () => {
     let w = { ...newWorkout('W'), exercises: [newExerciseLog('bench', 90, 2)] };
     const ex = w.exercises[0];
-    w = cycleSetType(w, ex.id, ex.sets[0].id);
-    expect(w.exercises[0].sets[0].type).toBe('warmup');
+    expect(w.exercises[0].sets.every((s) => s.type === 'normal')).toBe(true);
     w = removeSet(w, ex.id, ex.sets[1].id);
     expect(w.exercises[0].sets).toHaveLength(1);
   });

@@ -53,14 +53,14 @@ export const HOME_ROUTINES: RoutineTemplate[] = [
     exercises: [x('bodyweight-squat', 3, '12-15', 60), x('incline-push-up', 3, '8-12', 60), x('glute-bridge', 3, '12-15', 45), x('prone-y-raise', 3, '10-12', 45), x('reverse-lunge', 2, '8 / leg', 60), x('dead-bug', 3, '6 / side', 45)],
   },
   {
-    id: 'tpl-bw-upper', name: 'Bodyweight Chest & Back', level: 'Intermediate', minutes: 35, color: 'blue', equipment: 'No equipment',
-    description: 'Chest and back with no equipment, plus some shoulder work. A sturdy table covers the rows.',
-    exercises: [x('push-up', 4, '10-15', 75), x('inverted-row', 4, '8-12', 75), x('wide-push-up', 3, '8-12', 60), x('pike-push-up', 3, '8-10', 75), x('prone-y-raise', 3, '12-15', 45), x('superman', 3, '12', 45)],
+    id: 'tpl-bw-upper', name: 'Bodyweight Chest', level: 'Intermediate', minutes: 30, color: 'orange', equipment: 'No equipment',
+    description: 'Push-up variations from every angle for a stronger chest, with no equipment.',
+    exercises: [x('push-up', 4, '10-15', 75), x('wide-push-up', 3, '8-12', 60), x('decline-push-up', 3, '8-12', 75), x('incline-push-up', 3, '12-15', 45), x('diamond-push-up', 2, '8-12', 60)],
   },
   {
-    id: 'tpl-bw-lower', name: 'Bodyweight Legs & Glutes', level: 'Intermediate', minutes: 35, color: 'lime', equipment: 'No equipment',
+    id: 'tpl-bw-lower', name: 'Bodyweight Legs', level: 'Intermediate', minutes: 35, color: 'lime', equipment: 'No equipment',
     description: 'Single-leg work makes bodyweight hard enough to keep building your legs at home.',
-    exercises: [x('split-squat', 3, '10-12 / leg', 60), x('single-leg-rdl', 3, '8-10 / leg', 60), x('lateral-lunge', 3, '8 / side', 60), x('single-leg-glute-bridge', 3, '10-12 / leg', 45), x('step-up', 3, '10 / leg', 60), x('single-leg-calf-raise', 3, '15 / leg', 30)],
+    exercises: [x('split-squat', 3, '10-12 / leg', 60), x('single-leg-rdl', 3, '8-10 / leg', 60), x('step-up', 3, '10 / leg', 60), x('wall-sit', 3, '30-45s', 45), x('nordic-curl', 2, '3-6', 90), x('single-leg-calf-raise', 3, '15 / leg', 30)],
   },
   {
     id: 'tpl-calisthenics', name: 'Advanced Calisthenics', level: 'Advanced', minutes: 45, color: 'purple', equipment: 'Pull-up bar',
@@ -68,19 +68,24 @@ export const HOME_ROUTINES: RoutineTemplate[] = [
     exercises: [x('archer-push-up', 4, '5-8 / side', 90), x('chin-up', 4, '6-10', 120), x('elevated-pike-push-up', 3, '6-10', 90), x('pistol-squat', 3, '5-8 / leg', 90), x('nordic-curl', 3, '3-6', 120), x('hollow-hold', 3, '30-40s', 45)],
   },
   {
-    id: 'tpl-db-upper', name: 'Dumbbell Chest & Back', level: 'Intermediate', minutes: 40, color: 'orange', equipment: 'Dumbbells',
-    description: 'Presses, flys and rows with a pair of dumbbells and the floor as your bench.',
-    exercises: [x('db-floor-press', 4, '8-12', 90), x('db-bent-row', 4, '10-12', 75), x('db-floor-fly', 3, '10-12', 60), x('db-pullover', 3, '10-12', 60), x('db-row', 3, '10-12', 60), x('rear-delt-fly', 3, '12-15', 45)],
+    id: 'tpl-db-upper', name: 'Dumbbell Back', level: 'Intermediate', minutes: 35, color: 'blue', equipment: 'Dumbbells',
+    description: 'Rows, pullovers and shrugs with a pair of dumbbells for a stronger back.',
+    exercises: [x('db-bent-row', 4, '10-12', 75), x('db-row', 3, '10-12', 60), x('db-pullover', 3, '10-12', 60), x('rear-delt-fly', 3, '12-15', 45), x('db-shrug', 3, '12-15', 45)],
   },
   {
-    id: 'tpl-db-lower', name: 'Dumbbell Legs & Glutes', level: 'Intermediate', minutes: 40, color: 'lime', equipment: 'Dumbbells',
-    description: 'Squat, hinge and lunge patterns to build strong legs and glutes at home.',
-    exercises: [x('goblet-squat', 4, '10-12', 90), x('db-rdl', 4, '10-12', 90), x('db-step-up', 3, '8-10 / leg', 75), x('walking-lunge', 3, '10 / leg', 75), x('db-glute-bridge', 3, '12-15', 60), x('calf-raise', 3, '15-20', 45)],
+    id: 'tpl-db-lower', name: 'Dumbbell Legs', level: 'Intermediate', minutes: 40, color: 'lime', equipment: 'Dumbbells',
+    description: 'Squat, hinge and lunge patterns to build strong legs at home.',
+    exercises: [x('goblet-squat', 4, '10-12', 90), x('db-rdl', 4, '10-12', 90), x('db-step-up', 3, '8-10 / leg', 75), x('walking-lunge', 3, '10 / leg', 75), x('calf-raise', 3, '15-20', 45)],
   },
   {
-    id: 'tpl-band-upper', name: 'Band Arms & Shoulders', level: 'Beginner', minutes: 30, color: 'pink', equipment: 'Resistance band',
-    description: 'Shoulders, biceps and triceps with one band and a door anchor.',
-    exercises: [x('band-overhead-press', 3, '12-15', 45), x('band-lateral-raise', 3, '12-15', 45), x('band-face-pull', 3, '15-20', 45), x('band-curl', 3, '12-15', 30), x('band-pushdown', 3, '12-15', 30), x('band-tricep-extension', 3, '12-15', 30)],
+    id: 'tpl-band-upper', name: 'Band Shoulders', level: 'Beginner', minutes: 25, color: 'pink', equipment: 'Resistance band',
+    description: 'Presses, raises and face pulls with one band and a door anchor.',
+    exercises: [x('band-overhead-press', 4, '12-15', 45), x('band-lateral-raise', 3, '12-15', 45), x('band-face-pull', 3, '15-20', 45), x('band-pull-apart', 2, '15-20', 30)],
+  },
+  {
+    id: 'tpl-band-glutes', name: 'Band Glutes', level: 'Beginner', minutes: 25, color: 'lime', equipment: 'Resistance band',
+    description: 'Bridges, kickbacks and side steps with a band to wake up and build your glutes.',
+    exercises: [x('band-glute-bridge', 4, '12-15', 45), x('band-kickback', 3, '12-15 / leg', 30), x('band-lateral-walk', 3, '10 / side', 30), x('glute-bridge', 3, '15-20', 30), x('donkey-kick', 3, '12-15 / leg', 30)],
   },
   {
     id: 'tpl-hiit-advanced', name: 'Advanced HIIT', level: 'Advanced', minutes: 25, color: 'pink', equipment: 'No equipment',

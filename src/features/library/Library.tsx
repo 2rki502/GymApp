@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { EXERCISES, GYM_GROUPS, HOME_GROUP_LIST } from '@/data/exercises';
 import { groupLabel, levelLabel, localizeExercise, localizeTemplate, muscleLabel } from '@/data/localize';
-import { homeRoutinesFor, routineKind } from '@/data/plans';
-import { kindLabel } from '@/domain/workoutNames';
+import { homeRoutinesFor, routineCategory } from '@/data/plans';
+import { categoryLabel, HOME_CATEGORIES, type HomeCategory } from '@/domain/workoutNames';
 import { availableIn, envsOf } from '@/domain/compat';
 import type { Env, Exercise, ExerciseGroup, GymGroup, Level } from '@/domain/types';
 import { matchesQuery } from '@/features/exercises/ExercisePicker';
@@ -40,6 +40,7 @@ export function LibraryScreen() {
   const custom = useData((s) => s.customExercises);
   const [group, setGroup] = useState<GroupFilter>('all');
   const [area, setArea] = useState<AreaFilter>('all');
+  const [cat, setCat] = useState<HomeCategory | 'all'>('all');
   const [q, setQ] = useState('');
   const home = section === 'home';
   // No preferences yet: Home shows everything you could do at home.
@@ -56,6 +57,12 @@ export function LibraryScreen() {
     ? HOME_GROUP_LIST.filter((g) => pool.some((e) => e.homeGroup === g))
     : GYM_GROUPS.filter((g) => pool.some((e) => e.area === g));
   const routines = useMemo(() => byLevel(homeRoutinesFor(gear)).map(localizeTemplate), [gear]);
+  // Home routines by single category (Chest, Back, Core…): only categories that have a routine are offered.
+  const categoryOf = useMemo(() => new Map(routines.map((r) => [r.id, routineCategory(r.exercises)])), [routines]);
+  const catOptions = [
+    { value: 'all' as const, label: t('lib.anyCategory') },
+    ...HOME_CATEGORIES.filter((c) => routines.some((r) => categoryOf.get(r.id) === c)).map((c) => ({ value: c, label: categoryLabel(c) })),
+  ];
   const chipOptions = [
     { value: 'all' as GroupFilter, label: t('lib.all') },
     ...(home && routines.length ? [{ value: 'routines' as GroupFilter, label: t('lib.routines') }] : []),
@@ -87,6 +94,7 @@ export function LibraryScreen() {
     setUI({ librarySection: v });
     setGroup('all');
     setArea('all');
+    setCat('all');
   };
 
   return (
@@ -120,6 +128,7 @@ export function LibraryScreen() {
           )}
           <Chips value={group} options={chipOptions} onChange={setGroup} />
           {home && group !== 'routines' && <Chips value={area} options={areaOptions} onChange={setArea} />}
+          {home && group === 'routines' && <Chips value={cat} options={catOptions} onChange={setCat} />}
         </div>
       }
     >
@@ -137,18 +146,19 @@ export function LibraryScreen() {
 
       {showRoutines &&
         group === 'routines' &&
-        LEVELS.map((level) => (
-          <section key={level}>
-            <h2 className="lib-section">{levelLabel(level)}</h2>
-            <div className="tpl-grid">
-              {routines
-                .filter((r) => r.level === level)
-                .map((tpl) => (
+        LEVELS.map((level) => {
+          const items = routines.filter((r) => r.level === level && (cat === 'all' || categoryOf.get(r.id) === cat));
+          return items.length ? (
+            <section key={level}>
+              <h2 className="lib-section">{levelLabel(level)}</h2>
+              <div className="tpl-grid">
+                {items.map((tpl) => (
                   <TemplateCard key={tpl.id} tpl={tpl} />
                 ))}
-            </div>
-          </section>
-        ))}
+              </div>
+            </section>
+          ) : null;
+        })}
 
       {group !== 'routines' &&
         sectionsList.map(({ g, items }) => (
@@ -179,13 +189,13 @@ export function LibraryScreen() {
 
 /** A library routine card. Its category shows when the name doesn't already say it ("HIIT Express" → Cardio Workout). */
 function TemplateCard({ tpl }: { tpl: RoutineTemplate }) {
-  const kind = kindLabel(routineKind(tpl.exercises));
+  const kind = categoryLabel(routineCategory(tpl.exercises));
   return (
     <button className={`tpl-card color-${tpl.color}`} onClick={() => navigate(`/library/routine/${tpl.id}`)}>
       <span className="tpl-glow" />
       <span className="badge">{levelLabel(tpl.level)}</span>
       <strong>{tpl.name}</strong>
-      {!tpl.name.includes(kind.replace(/\s*Workout$|^تمرين\s*/, '')) && <span className="tpl-kind">{kind}</span>}
+      {!tpl.name.includes(kind) && <span className="tpl-kind">{kind}</span>}
       <span className="tpl-meta">
         <Icon name="clock" size={13} /> {t('time.minutes', { n: tpl.minutes })} · {t('n.exercises', { n: tpl.exercises.length })}
       </span>

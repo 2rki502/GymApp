@@ -1,14 +1,16 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { EXERCISES } from '@/data/exercises';
 import { localizeTemplate } from '@/data/localize';
-import { HOME_PROGRAM_DEFS, programSets, programsFor, programTier, recommendedProgramId, routineKind } from '@/data/plans';
+import { HOME_PROGRAM_DEFS, homeCategoryRoutines, programSets, programsFor, programTier, recommendedProgramId, routineCategory, routineKind } from '@/data/plans';
 import { HOME_ROUTINES, SPLIT_PRESETS } from '@/data/templates';
 import { setLang } from '@/i18n';
-import { GYM_TERMS, kindLabel, workoutKind, type WorkoutKind } from './workoutNames';
+import { categoryLabel, GYM_TERMS, HOME_CATEGORIES, homeCategory, kindLabel, workoutKind } from './workoutNames';
 import type { HomeGear, Level } from './types';
 
 const byId = new Map(EXERCISES.map((e) => [e.id, e]));
-const kindOf = (pairs: [string, number][]) => workoutKind(pairs.map(([id, sets]) => ({ ex: byId.get(id)!, sets })));
+const items = (pairs: [string, number][]) => pairs.map(([id, sets]) => ({ ex: byId.get(id)!, sets }));
+const kindOf = (pairs: [string, number][]) => workoutKind(items(pairs));
+const catOf = (pairs: [string, number][]) => homeCategory(items(pairs));
 
 const GEAR: HomeGear[][] = [[], ['none'], ['none', 'dumbbells'], ['bands'], ['mat'], ['pullupBar'], ['none', 'dumbbells', 'bands', 'pullupBar'], ['dumbbells', 'bench', 'barbell', 'plates', 'pullupBar', 'kettlebells', 'bands', 'mat']];
 const LEVELS: Level[] = ['Beginner', 'Intermediate', 'Advanced'];
@@ -39,13 +41,28 @@ describe('naming a workout from what it trains', () => {
     expect(kindOf([['standing-quad-stretch', 2], ['hip-flexor-stretch', 2]])).toBe('mobility');
   });
 
-  it('names every home library routine for what it trains', () => {
+  it('puts every workout in one home category, never a pair', () => {
+    expect(catOf([['push-up', 4], ['decline-push-up', 3], ['diamond-push-up', 3], ['chair-dip', 2]])).toBe('chest');
+    expect(catOf([['inverted-row', 4], ['band-row', 3], ['band-curl', 2]])).toBe('back');
+    expect(catOf([['db-shoulder-press', 3], ['lateral-raise', 3], ['band-face-pull', 3]])).toBe('shoulders');
+    expect(catOf([['db-curl', 3], ['band-pushdown', 3], ['hammer-curl', 3]])).toBe('arms');
+    expect(catOf([['plank', 3], ['crunch', 3], ['russian-twist', 3]])).toBe('core');
+    expect(catOf([['goblet-squat', 4], ['db-rdl', 3], ['split-squat', 3], ['calf-raise', 3]])).toBe('legs');
+    expect(catOf([['glute-bridge', 4], ['donkey-kick', 3], ['band-kickback', 3], ['goblet-squat', 2]])).toBe('glutes');
+    expect(catOf([['bodyweight-squat', 3], ['push-up', 3], ['inverted-row', 3], ['plank', 3]])).toBe('fullbody');
+    expect(catOf([['burpee', 3], ['jumping-jack', 3], ['mountain-climber', 3], ['crunch', 2]])).toBe('cardio');
+    expect(catOf([['cat-cow', 2], ['standing-quad-stretch', 2]])).toBe('stretch');
+  });
+
+  it('names every home library routine with a single category that fits', () => {
     for (const tpl of HOME_ROUTINES) {
-      const kind = routineKind(tpl.exercises);
-      // A name that mentions muscles must be the right ones.
-      if (/&/.test(tpl.name)) expect(tpl.name, tpl.id).toContain(kindLabel(kind));
+      expect(tpl.name, tpl.id).not.toMatch(/ & (Back|Shoulders|Glutes|Triceps|Biceps|Arms|Core)/);
+      const label = categoryLabel(routineCategory(tpl.exercises));
+      // A name that names a muscle group names the right one.
+      for (const c of HOME_CATEGORIES) if (c !== 'fullbody' && tpl.name.endsWith(categoryLabel(c))) expect(label, tpl.id).toBe(categoryLabel(c));
     }
-    expect(routineKind(HOME_ROUTINES.find((r) => r.id === 'tpl-stretch')!.exercises)).toBe('stretch');
+    expect(routineCategory(HOME_ROUTINES.find((r) => r.id === 'tpl-stretch')!.exercises)).toBe('stretch');
+    expect(routineCategory(HOME_ROUTINES.find((r) => r.id === 'tpl-band-glutes')!.exercises)).toBe('glutes');
   });
 });
 
@@ -85,59 +102,64 @@ describe('home and gym speak different languages', () => {
     }
   });
 
-  it('names home workouts the same way whatever equipment, level or goal', () => {
-    const expected: Record<string, WorkoutKind[]> = {
-      'fb-home': ['fullbody', 'fullbody'],
-      'ul-home': ['chest_back', 'legs_glutes', 'arms_shoulders', 'fullbody'],
-      'ppl-home': ['chest_triceps', 'back_biceps', 'legs_glutes', 'arms_shoulders', 'fullbody'],
-    };
+  it('offers one workout for every home category, each true to its name', () => {
     for (const level of LEVELS)
       for (const gear of GEAR)
-        for (const goals of [null, { primary: 'fitness' as const, secondary: null }, { primary: 'maintain' as const, secondary: 'muscle' as const }])
-          for (const p of programsFor({ env: 'home', gear, level, goals })) {
-            const names = p.routines.map((r) => r.name);
-            expect(names, `${p.id} ${level} ${gear.join('+')}`).toEqual(
-              expected[p.id].map((k, i, all) => (all.filter((x) => x === k).length > 1 ? `${kindLabel(k)} ${'AB'[all.slice(0, i).filter((x) => x === k).length]}` : kindLabel(k))),
-            );
+        for (const goals of [null, { primary: 'fitness' as const, secondary: null }, { primary: 'maintain' as const, secondary: 'muscle' as const }]) {
+          const all = homeCategoryRoutines({ env: 'home', gear, level, goals });
+          expect(all.map((r) => r.key)).toEqual(HOME_CATEGORIES);
+          for (const r of all) {
+            const where = `${r.key} ${level} ${gear.join('+')} ${goals?.primary ?? '-'}`;
+            expect(r.name, where).toBe(categoryLabel(r.key as never));
+            expect(routineCategory(r.exercises), where).toBe(r.key);
+            expect(r.exercises.length, where).toBeGreaterThanOrEqual(3);
           }
+        }
   });
 
-  it('gives each home workout a name from its own exercises', () => {
+  it('builds home programs from single-category days only', () => {
+    const names = new Set(HOME_CATEGORIES.map(categoryLabel));
     for (const gear of GEAR)
-      for (const p of programsFor({ env: 'home', gear, level: 'Intermediate' }))
-        for (const r of p.routines) expect(r.name.startsWith(kindLabel(routineKind(r.exercises))), `${p.id} ${r.name}`).toBe(true);
+      for (const p of programsFor({ env: 'home', gear, level: 'Intermediate' })) {
+        for (const r of p.routines) {
+          expect(names.has(r.name), `${p.id} ${r.name}`).toBe(true);
+          expect(r.name, r.name).not.toMatch(/&/);
+        }
+        for (const d of p.days) if (d) expect(p.routines.some((r) => r.key === d)).toBe(true);
+      }
+    const [fb, four, six] = programsFor({ env: 'home', gear: ['none'], level: 'Intermediate' });
+    expect(fb.routines.map((r) => r.name)).toEqual(['Full Body']);
+    expect(four.days).toEqual(['chest', 'back', null, 'legs', 'shoulders', null, null]);
+    expect(six.days).toEqual(['chest', 'back', 'legs', 'shoulders', 'arms', 'glutes', null]);
   });
 
-  it('localises home workout names', () => {
+  it('localises home categories', () => {
     setLang('ar');
-    const p = programsFor({ env: 'home', gear: [], level: 'Intermediate' }).find((x) => x.id === 'ul-home')!;
-    expect(p.routines.map((r) => r.name)).toEqual(['الصدر والظهر', 'الأرجل والأرداف', 'الذراعان والأكتاف', 'تمرين كامل الجسم']);
+    const four = programsFor({ env: 'home', gear: [], level: 'Intermediate' }).find((x) => x.id === 'ul-home')!;
+    expect(four.routines.map((r) => r.name)).toEqual(['الصدر', 'الظهر', 'الأكتاف', 'الأرجل']);
   });
 
   it('builds a plan per environment when training at both', () => {
     const sets = programSets({ place: 'both', gear: ['none'], level: 'Beginner' });
     expect(sets.map((x) => x.env)).toEqual(['gym', 'home']);
     expect(sets[0].programs[0].routines[0].name).toBe('Push');
-    expect(sets[1].programs[0].routines[0].name).toBe('Full Body Workout A');
+    expect(sets[1].programs[0].routines[0].name).toBe('Full Body');
   });
 });
 
 describe('home schedules', () => {
   it('never trains the same muscles two days running', () => {
-    for (const p of programsFor({ env: 'home', gear: ['none', 'dumbbells'], level: 'Advanced' })) {
-      const kinds = new Map(p.routines.map((r) => [r.key, routineKind(r.exercises)]));
-      const week = p.days.map((d) => (d ? kinds.get(d)! : null));
+    const lower = new Set(['legs', 'glutes']);
+    for (const p of HOME_PROGRAM_DEFS)
       for (let i = 0; i < 7; i++) {
-        const [a, b] = [week[i], week[(i + 1) % 7]];
-        if (a && b) expect(a === b && a !== 'fullbody', `${p.id} day ${i}`).toBe(false);
-        // Leg days are never back to back.
-        if (a && b) expect(a.startsWith('legs') && b.startsWith('legs'), `${p.id} day ${i}`).toBe(false);
+        const [a, b] = [p.week[i], p.week[(i + 1) % 7]];
+        if (a && b) expect(a === b, `${p.id} day ${i}`).toBe(false);
+        if (a && b) expect(lower.has(a) && lower.has(b), `${p.id} day ${i}`).toBe(false);
       }
-    }
   });
 
-  it('matches every home program to a training-days count and a level', () => {
-    for (const p of HOME_PROGRAM_DEFS) expect(p.week.filter(Boolean).length).toBe(p.days);
+  it('matches every home program to a level', () => {
+    expect(HOME_PROGRAM_DEFS.map((p) => p.week.filter(Boolean).length)).toEqual([3, 4, 6]);
     expect(recommendedProgramId('Beginner')).toBe(programTier('fb-home'));
     expect(recommendedProgramId('Advanced')).toBe(programTier('ppl-home'));
     expect(programTier('bps')).toBe('bps');

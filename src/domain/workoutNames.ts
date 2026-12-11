@@ -1,14 +1,13 @@
 /**
- * Workout names that describe what a workout actually trains.
+ * Workout categories and names that describe what a workout actually trains.
  *
  * Home and gym workouts speak different languages. Gym programs keep the classic training
- * terms (Push, Pull, Legs, Upper, Lower), which describe movement patterns. Home workouts are
- * named after the muscles they work ("Chest & Back", "Legs & Glutes", "Core Workout"), which is
- * easier to understand without a gym background.
+ * terms (Push, Pull, Legs, Upper, Lower, Chest & Triceps). Home workouts use one simple
+ * category each, never a combination: Chest, Back, Shoulders, Arms, Core, Legs, Glutes,
+ * Full Body, Cardio or Stretching & Mobility (plus Rest for days off).
  *
- * Home names are never a relabelling of a gym name: they are worked out here from the
- * exercises in the workout (their primary muscles, weighted by sets), so a workout that is
- * mostly chest is never called "Arms".
+ * Categories are worked out here from the exercises in a workout (their primary muscles,
+ * weighted by sets), so a workout that is mostly chest is never called "Arms".
  */
 import { t } from '@/i18n';
 import type { AccentColor, Exercise, Muscle } from './types';
@@ -123,20 +122,46 @@ export function workoutKind(items: WorkoutItem[]): WorkoutKind {
   return PAIRS[pair] ?? a;
 }
 
-/** Display name of a workout kind ("Chest & Back", "Core Workout"…). */
+/** Display name of a workout kind in gym terms ("Chest & Triceps"…); home uses categoryLabel. */
 export const kindLabel = (k: WorkoutKind) => t(`wname.${k}`);
-
-/** A colour per kind, so the same kind of workout always looks the same. */
-export const KIND_COLOR: Record<WorkoutKind, AccentColor> = {
-  chest: 'orange', chest_triceps: 'orange', chest_shoulders: 'orange', chest_arms: 'orange', chest_back: 'blue',
-  back: 'blue', back_biceps: 'blue', back_shoulders: 'blue', back_arms: 'blue',
-  shoulders: 'pink', arms: 'pink', arms_shoulders: 'pink',
-  legs: 'lime', glutes: 'lime', legs_glutes: 'lime', legs_core: 'lime',
-  core: 'purple', fullbody: 'purple', cardio: 'pink', stretch: 'teal', mobility: 'teal',
-};
 
 /**
  * Gym split terms that home workouts never use (English and Arabic). Exercise names such as
  * "push-up" and "pull-up" are fine: they name a movement, not a split.
  */
 export const GYM_TERMS = /\b(push|pull)\b(?![- ]?ups?\b)|\b(upper|lower|ppl)\b|(^|[\s/·(])(دفع|سحب|علوي|سفلي)($|[\s/·)])/i;
+
+// ─── Home categories ─────────────────────────────────────────────────────────
+
+/** The home categories, one per workout and never combined. Rest is a day without a workout. */
+export type HomeCategory = 'chest' | 'back' | 'shoulders' | 'arms' | 'core' | 'legs' | 'glutes' | 'fullbody' | 'cardio' | 'stretch';
+
+/** In the order they are offered. */
+export const HOME_CATEGORIES: HomeCategory[] = ['chest', 'back', 'shoulders', 'arms', 'core', 'legs', 'glutes', 'fullbody', 'cardio', 'stretch'];
+
+/**
+ * The single category a workout belongs to. Stretching, cardio and full-body work are
+ * recognised first; otherwise it is the body area that gets the most work. A chest day with
+ * some triceps work is still "Chest".
+ */
+export function homeCategory(items: WorkoutItem[]): HomeCategory {
+  if (!items.length) return 'fullbody';
+  const s = regionShares(items);
+  if (s.mobility >= 0.5) return 'stretch';
+  if (s.cardio >= 0.4) return 'cardio';
+  const arms = s.triceps + s.biceps + s.forearms;
+  const upper = s.chest + s.back + s.shoulders + arms;
+  const lower = s.legs + s.glutes;
+  if (upper >= 0.2 && lower >= 0.2) return 'fullbody';
+  const areas: [HomeCategory, number][] = [['chest', s.chest], ['back', s.back], ['shoulders', s.shoulders], ['arms', arms], ['core', s.core], ['legs', s.legs], ['glutes', s.glutes]];
+  return areas.reduce((best, a) => (a[1] > best[1] ? a : best))[0];
+}
+
+/** Display name of a home category ("Chest", "Stretching & Mobility"…). */
+export const categoryLabel = (c: HomeCategory) => t(`hcat.${c}`);
+
+export const CATEGORY_COLOR: Record<HomeCategory, AccentColor> = {
+  chest: 'orange', back: 'blue', shoulders: 'pink', arms: 'pink', core: 'purple',
+  legs: 'lime', glutes: 'lime', fullbody: 'purple', cardio: 'pink', stretch: 'teal',
+};
+

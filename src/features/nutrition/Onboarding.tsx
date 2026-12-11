@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { programsFor, programTier, recommendedProgramId } from '@/data/plans';
+import { homeCategoryRoutines, programsFor, programTier, recommendedProgramId } from '@/data/plans';
 import { WorkoutNames } from '@/features/workouts/WorkoutsScreen';
 import type { SplitPreset } from '@/data/templates';
 import type { Env, HomeGear, Level, WorkoutPlace } from '@/domain/types';
@@ -65,6 +65,11 @@ export function Onboarding({ steps: allSteps }: { steps: OnboardingStep[] }) {
     // Keyed on the goal values, not the object (it is rebuilt every render).
   }, [env, gear, level, goals?.primary, goals?.secondary, age]);
   const recommended = presets[0]?.id ?? null;
+  // At home every day can be any single category (Chest, Back, Core…) or Rest.
+  const categories = useMemo(
+    () => (env === 'home' ? homeCategoryRoutines({ env, gear, level, goals, age }) : null),
+    [env, gear, level, goals?.primary, goals?.secondary, age],
+  );
   const pickPlan = (id: string) => {
     setPresetId(id);
     const p = presets.find((x) => x.id === id);
@@ -108,7 +113,8 @@ export function Onboarding({ steps: allSteps }: { steps: OnboardingStep[] }) {
     if (steps.includes('split') && presetId) {
       const base = presets.find((p) => p.id === presetId);
       // Save the week as the user arranged it; only the workouts it actually uses are created.
-      const plan: SplitPreset = base ? customPreset(week, [base], base.name) : customPreset(week, presets, t('ob.myPlan'));
+      const catalog: SplitPreset[] = categories ? [{ id: 'home', name: '', description: '', routines: categories, days: [] }] : base ? [base] : presets;
+      const plan: SplitPreset = customPreset(week, catalog, base ? base.name : t('ob.myPlan'));
       useData.getState().applySplitPreset(plan);
     }
     if (name === 'result' && parsed?.ok) savePlan(parsed.value);
@@ -196,7 +202,7 @@ export function Onboarding({ steps: allSteps }: { steps: OnboardingStep[] }) {
                 <WeekPlanner
                   week={week}
                   onChange={setWeek}
-                  options={presetId === CUSTOM ? allWorkouts(presets) : presets.find((p) => p.id === presetId)!.routines}
+                  options={categories ?? (presetId === CUSTOM ? allWorkouts(presets) : presets.find((p) => p.id === presetId)!.routines)}
                 />
               )}
             </>

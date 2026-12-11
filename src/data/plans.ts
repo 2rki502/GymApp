@@ -5,14 +5,14 @@
  *
  * Gym and home have their own programs and their own language. Gym programs are the classic
  * splits (Push / Pull / Legs, Upper / Lower, Full Body, a body-part split) with their usual
- * names. Home programs are organised by muscle group, and every home workout is named after
- * what it actually trains once the exercises are chosen ("Chest & Back", "Legs & Glutes"),
- * so the name always matches the exercises, whatever equipment the user has.
+ * names. Home training is organised by single categories (Chest, Back, Shoulders, Arms, Core,
+ * Legs, Glutes, Full Body, Cardio, Stretching & Mobility): one workout per category, built from
+ * the user's equipment, and home programs are weeks made of those days.
  */
 import { availableIn, suitsLevel, wantsBodyweight, type TrainingPrefs } from '@/domain/compat';
 import { bestProgram, focusReps, focusRest, trainingFocus, type Goals, type TrainingFocus } from '@/domain/goals';
 import type { Env, Exercise, HomeGear, Level } from '@/domain/types';
-import { kindLabel, workoutKind, KIND_COLOR, type WorkoutKind } from '@/domain/workoutNames';
+import { categoryLabel, CATEGORY_COLOR, HOME_CATEGORIES, homeCategory, workoutKind, type HomeCategory, type WorkoutKind } from '@/domain/workoutNames';
 import { t, type Key } from '@/i18n';
 import { EXERCISES } from './exercises';
 import { localizePreset } from './localize';
@@ -105,49 +105,49 @@ const GYM_PROGRAMS: Program[] = [
   },
 ];
 
-interface HomeProgram extends Program {
+/** One workout per home category: never a combination of two. Each is mostly its own muscle group. */
+const STRETCH = ['cat-cow', 'childs-pose', 'cobra-stretch', 'hip-flexor-stretch', 'standing-quad-stretch', 'seated-hamstring-stretch', 'chest-opener-stretch'];
+const CHEST_PRESS = ['db-floor-press', 'band-chest-press', 'wide-push-up', 'push-up', 'incline-push-up'];
+const BACK_EXT = ['superman', 'bird-dog', 'prone-y-raise'];
+const SHOULDER_ACCESSORY = ['front-raise', 'band-overhead-press', 'elevated-pike-push-up', 'wall-handstand-hold', 'pike-push-up'];
+const CURL_2 = ['concentration-curl', 'band-curl', 'chin-up', 'towel-curl'];
+const TRICEPS_2 = ['db-tricep-kickback', 'band-pushdown', 'diamond-push-up', 'chair-dip'];
+const CRUNCH = ['bicycle-crunch', 'crunch', 'reverse-crunch'];
+const OBLIQUES = ['db-woodchop', 'band-pallof-press', 'russian-twist', 'side-plank'];
+const HOLD = ['hollow-hold', 'dead-bug', 'bird-dog'];
+const KICKBACK = ['band-kickback', 'donkey-kick'];
+const ABDUCTION = ['band-lateral-walk', 'curtsy-lunge', 'lateral-lunge'];
+const BRIDGE = ['single-leg-glute-bridge', 'band-glute-bridge', 'glute-bridge'];
+
+const HOME_CATEGORY_SLOTS: Record<HomeCategory, Slot[]> = {
+  chest: [s(CHEST, 4, '6-10', 120), s(INCLINE, 3, '8-12', 90), s(FLY, 3, '12-15', 60), s(CHEST_PRESS, 3, '10-15', 60), s(TRICEPS, 2, '10-12', 60)],
+  back: [s(VERTICAL_PULL, 3, '6-10', 120), s(ROW, 4, '8-10', 90), s(PULLDOWN, 3, '10-12', 90), s(BACK_EXT, 3, '12-15', 45), s(CURL, 2, '10-12', 60)],
+  shoulders: [s(PRESS, 4, '8-10', 90), s(LATERAL, 3, '12-15', 60), s(REAR_DELT, 3, '12-15', 60), s(SHOULDER_ACCESSORY, 3, '10-12', 60)],
+  arms: [s(CURL, 3, '8-12', 60), s(TRICEPS, 3, '10-12', 60), s(HAMMER, 3, '10-12', 60), s(TRICEPS_EXT, 3, '10-12', 60), s(CURL_2, 2, '10-12', 45), s(TRICEPS_2, 2, '10-15', 45)],
+  core: [s(PLANK, 3, '30-45s', 45), s(LEG_RAISE, 3, '10-15', 45), s(CRUNCH, 3, '15-20', 45), s(OBLIQUES, 3, '10-15 / side', 45), s(HOLD, 3, '20-30s', 45)],
+  legs: [s(SQUAT, 4, '6-10', 150), s(RDL, 3, '8-10', 120), s(SINGLE_LEG, 3, '8-10 / leg', 90), s(QUADS, 3, '12-15', 60), s(HAMSTRINGS, 3, '8-12', 60), s(CALVES, 3, '12-15', 45)],
+  glutes: [s(GLUTES, 4, '10-15', 75), s(KICKBACK, 3, '12-15 / leg', 45), s(ABDUCTION, 3, '10-12 / side', 45), s(BRIDGE, 3, '10-15', 45), s(SWING, 3, '10-15', 75)],
+  fullbody: [s(SQUAT, 3, '8-12', 90), s(CHEST, 3, '8-12', 90), s(ROW, 3, '8-12', 90), s(HINGE, 3, '8-10', 120), s(PRESS, 2, '8-12', 75), s(PLANK, 3, '30-45s', 45)],
+  cardio: [s(['jumping-jack', 'star-jump'], 3, '45s', 20), s(['high-knees', 'butt-kick'], 3, '30s', 20), s(['burpee', 'squat-thrust'], 3, '8-12', 30), s(['mountain-climber', 'bear-crawl'], 3, '30s', 20), s(['jump-squat', 'skater-jump', 'squat-thrust'], 3, '10-15', 30), s(['shadow-boxing', 'jumping-jack'], 3, '45s', 20)],
+  stretch: STRETCH.map((id) => s([id], 2, id === 'hip-flexor-stretch' || id === 'standing-quad-stretch' ? '30s / side' : '30-45s', 15)),
+};
+
+interface HomeProgram {
+  id: string;
   /** The gym program it stands in for when recommending by experience level. */
   tier: 'ppl' | 'ul' | 'fb';
+  bestFor: Level;
   name: Key;
   description: Key;
-  /** Monday … Sunday → routine key or null for rest. Same muscles are never trained two days running. */
-  week: (string | null)[];
+  /** Monday … Sunday → a home category or null for rest. The same muscles never train two days running. */
+  week: (HomeCategory | null)[];
 }
 
-/**
- * Home programs, organised by muscle group. The routine keys are internal: every workout is
- * named from the exercises chosen for it (see domain/workoutNames.ts).
- */
+/** Home programs: a single category per day, built from the category workouts above. */
 const HOME_PROGRAMS: HomeProgram[] = [
-  {
-    id: 'fb-home', tier: 'fb', days: 3, bestFor: 'Beginner', name: 'hplan.fb', description: 'hplan.fbDesc',
-    week: ['a', null, 'b', null, 'a', null, null],
-    routines: {
-      a: [s(SQUAT, 3, '8-12', 90), s(CHEST, 3, '8-12', 90), s(ROW, 3, '8-12', 90), s(GLUTES, 3, '10-15', 60), s(PLANK, 3, '30-45s', 45)],
-      b: [s(HINGE, 3, '8-10', 120), s(PRESS, 3, '8-12', 90), s(PULLDOWN, 3, '10-12', 90), s(LUNGE, 3, '10 / leg', 75), s(LEG_RAISE, 3, '10-15', 45)],
-    },
-  },
-  {
-    id: 'ul-home', tier: 'ul', days: 4, bestFor: 'Intermediate', name: 'hplan.split4', description: 'hplan.split4Desc',
-    week: ['cb', 'lg', null, 'as', 'fw', null, null],
-    routines: {
-      cb: [s(CHEST, 4, '6-10', 120), s(ROW, 4, '8-10', 90), s(INCLINE, 3, '8-12', 90), s(PULLDOWN, 3, '10-12', 90), s(REAR_DELT, 2, '12-15', 60)],
-      lg: [s(SQUAT, 4, '6-10', 150), s(RDL, 3, '8-10', 120), s(SINGLE_LEG, 3, '8-10 / leg', 90), s(GLUTES, 3, '10-15', 60), s(CALVES, 3, '12-15', 45)],
-      as: [s(PRESS, 3, '8-10', 90), s(LATERAL, 3, '12-15', 60), s(CURL, 3, '8-12', 60), s(TRICEPS, 3, '10-12', 60), s(HAMMER, 2, '10-12', 60), s(TRICEPS_EXT, 2, '10-12', 60)],
-      fw: [s(LUNGE, 3, '10 / leg', 75), s(CHEST, 3, '8-12', 90), s(CABLE_ROW, 3, '10-12', 75), s(SWING, 3, '10-15', 75), s(PLANK, 3, '30-45s', 45)],
-    },
-  },
-  {
-    id: 'ppl-home', tier: 'ppl', days: 5, bestFor: 'Advanced', name: 'hplan.split5', description: 'hplan.split5Desc',
-    week: ['ct', 'bb', 'lg', null, 'as', 'fw', null],
-    routines: {
-      ct: [s(CHEST, 4, '6-10', 120), s(INCLINE, 3, '8-12', 90), s(FLY, 3, '12-15', 60), s(TRICEPS, 3, '10-12', 60), s(TRICEPS_EXT, 3, '10-12', 60)],
-      bb: [s(VERTICAL_PULL, 3, '6-10', 120), s(ROW, 4, '8-10', 90), s(PULLDOWN, 3, '10-12', 90), s(REAR_DELT, 3, '12-15', 60), s(CURL, 3, '8-12', 60), s(HAMMER, 3, '10-12', 60)],
-      lg: [s(SQUAT, 4, '6-10', 150), s(HINGE, 3, '8-10', 120), s(SINGLE_LEG, 3, '8-10 / leg', 90), s(GLUTES, 3, '10-15', 60), s(HAMSTRINGS, 3, '8-12', 60)],
-      as: [s(PRESS, 4, '8-10', 90), s(LATERAL, 3, '12-15', 60), s(REAR_DELT, 3, '12-15', 60), s(ARMS_CURL, 3, '10-12', 60), s(TRICEPS_EXT, 3, '10-12', 60)],
-      fw: [s(LUNGE, 3, '10 / leg', 75), s(CHEST, 3, '8-12', 90), s(CABLE_ROW, 3, '10-12', 75), s(SWING, 3, '10-15', 75), s(PLANK, 3, '30-45s', 45)],
-    },
-  },
+  { id: 'fb-home', tier: 'fb', bestFor: 'Beginner', name: 'hplan.fb', description: 'hplan.fbDesc', week: ['fullbody', null, 'fullbody', null, 'fullbody', null, null] },
+  { id: 'ul-home', tier: 'ul', bestFor: 'Intermediate', name: 'hplan.split4', description: 'hplan.split4Desc', week: ['chest', 'back', null, 'legs', 'shoulders', null, null] },
+  { id: 'ppl-home', tier: 'ppl', bestFor: 'Advanced', name: 'hplan.split6', description: 'hplan.split6Desc', week: ['chest', 'back', 'legs', 'shoulders', 'arms', 'glutes', null] },
 ];
 
 const BY_ID = new Map(EXERCISES.map((e) => [e.id, e]));
@@ -230,12 +230,17 @@ function withFinisher(exercises: TemplateExercise[], input: PlanInput, focus: Tr
   return cardio ? [...exercises, cardio] : exercises;
 }
 
-/** What a routine trains, from its exercises. */
-export const routineKind = (exercises: TemplateExercise[]): WorkoutKind =>
-  workoutKind(exercises.flatMap((x) => {
+const itemsOf = (exercises: TemplateExercise[]) =>
+  exercises.flatMap((x) => {
     const ex = BY_ID.get(x.exerciseId);
     return ex ? [{ ex, sets: x.sets }] : [];
-  }));
+  });
+
+/** What a routine trains, in gym terms (pairs such as Chest & Triceps). */
+export const routineKind = (exercises: TemplateExercise[]): WorkoutKind => workoutKind(itemsOf(exercises));
+
+/** The single home category of a routine (Chest, Back, Core…). */
+export const routineCategory = (exercises: TemplateExercise[]): HomeCategory => homeCategory(itemsOf(exercises));
 
 /** Gym programs: the classic splits, localised, with exercises the user can do. */
 function gymPrograms(input: PlanInput, focus: TrainingFocus): SplitPreset[] {
@@ -248,25 +253,33 @@ function gymPrograms(input: PlanInput, focus: TrainingFocus): SplitPreset[] {
   });
 }
 
+/** Categories that never get a conditioning finisher (they are conditioning or recovery already). */
+const NO_FINISHER: ReadonlySet<HomeCategory> = new Set<HomeCategory>(['cardio', 'stretch']);
+
 /**
- * Home programs. Each workout is named after what it trains with the exercises actually
- * chosen; two workouts that come out the same are told apart as A and B.
+ * The home workout for each category, built from what the user can do. Every one is named with
+ * its single category ("Chest", "Glutes", "Stretching & Mobility"), which matches its exercises.
  */
+export function homeCategoryRoutines(input: PlanInput, focus: TrainingFocus = trainingFocus(input.goals, input.age)): SplitPreset['routines'] {
+  return HOME_CATEGORIES.map((cat, i) => {
+    const main = fillSlots(HOME_CATEGORY_SLOTS[cat], input, focus);
+    const exercises = NO_FINISHER.has(cat) ? main : withFinisher(main, input, focus, i);
+    return { key: cat, name: categoryLabel(cat), color: CATEGORY_COLOR[cat], exercises };
+  });
+}
+
+/** Home programs: weeks made of single-category days. */
 function homePrograms(input: PlanInput, focus: TrainingFocus): SplitPreset[] {
+  const all = homeCategoryRoutines(input, focus);
   return HOME_PROGRAMS.map((prog) => {
-    const keys = Object.keys(prog.routines);
-    const built = keys.map((key, i) => {
-      const main = fillSlots(prog.routines[key], input, focus);
-      // Named from the main exercises: a short conditioning finisher doesn't change what the day is.
-      return { key, exercises: withFinisher(main, input, focus, i), kind: routineKind(main) };
-    });
-    const routines = built.map((r) => {
-      const same = built.filter((x) => x.kind === r.kind);
-      const label = kindLabel(r.kind);
-      const name = same.length > 1 ? t('wname.variant', { name: label, v: String.fromCharCode(65 + same.indexOf(r)) }) : label;
-      return { key: r.key, name, color: KIND_COLOR[r.kind], exercises: r.exercises };
-    });
-    return { id: prog.id, name: t(prog.name), description: t(prog.description), routines, days: prog.week };
+    const used = new Set(prog.week.filter(Boolean));
+    return {
+      id: prog.id,
+      name: t(prog.name),
+      description: t(prog.description),
+      routines: all.filter((r) => used.has(r.key as HomeCategory)),
+      days: prog.week,
+    };
   });
 }
 

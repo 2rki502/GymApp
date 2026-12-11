@@ -138,18 +138,24 @@ Home and gym workouts use different names, decided in `src/domain/workoutNames.t
 
 - **Gym** programs keep the usual training terms: Push / Pull / Legs, Upper / Lower, Full Body,
   and a Body Part Split (Chest & Triceps, Back & Biceps, Legs, Shoulders & Arms).
-- **Home** programs are organised by muscle group (Full Body Plan, 4-Day Muscle Plan and 5-Day Muscle
-  Plan). Each home workout is named after what its exercises train, *after* they are chosen for
-  the user's equipment: their primary muscles, weighted by sets, give names such as Chest & Back,
-  Legs & Glutes, Arms & Shoulders, Core Workout, Cardio Workout or Full Body Stretching. A workout
-  that is mostly chest can't come out as "Arms", and a conditioning finisher never renames a day.
+- **Home** uses one simple category per workout, never a combination: **Chest, Back, Shoulders,
+  Arms, Core, Legs, Glutes, Full Body, Cardio, Stretching & Mobility**, plus **Rest** for days off.
+  There is one generated workout per category, built from the user's equipment and level
+  (`homeCategoryRoutines` in `src/data/plans.ts`). Home programs are weeks made of these days:
+  Full Body Plan (3 days), 4-Day Muscle Plan (Chest, Back, Legs, Shoulders) and 6-Day Muscle Plan
+  (Chest, Back, Legs, Shoulders, Arms, Glutes).
+- **Schedule editing:** at home, every day can be set to any category or Rest, both in onboarding
+  and in the split editor. A category picked in the split editor becomes a routine on save.
 - **Both:** the Splits tab shows a set of programs for each place, each in its own terms.
+
+A workout's category comes from what it trains: its exercises' primary muscles, weighted by sets.
+Tests in `src/domain/workoutNames.test.ts` check that every category workout really falls in its
+own category for every equipment set, level and goal, that home never shows combined or gym names
+(in English or Arabic), and that the same muscles never train two days running.
 
 Exercises are shared by both places: there is still one record per exercise. Stretching & Mobility
 is a body area in the library, with seven stretches (each with its own animation), a Full Body
-Stretching routine, and a stretch suggestion on rest days. Tests in
-`src/domain/workoutNames.test.ts` check that home names never use split terms, in English or
-Arabic, and stay correct for every equipment set, level and goal.
+Stretching routine, and a stretch suggestion on rest days.
 
 ## Nutrition
 

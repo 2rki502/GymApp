@@ -198,7 +198,7 @@ export const en = {
   'editor.colPrev': 'Previous',
   'editor.colReps': 'Reps',
   'editor.colSecs': 'Secs',
-  'editor.typeAria': 'Set {label}, type {type}. Tap to change',
+  'editor.setAria': 'Set {label}',
   'editor.usePrev': 'Use previous values',
   'editor.weightAria': 'Set {label} weight',
   'editor.repsAria': 'Set {label} reps',
@@ -209,10 +209,6 @@ export const en = {
   'set.warmup': 'W',
   'set.drop': 'D',
   'set.failure': 'F',
-  'setType.normal': 'normal',
-  'setType.warmup': 'warm-up',
-  'setType.drop': 'drop set',
-  'setType.failure': 'failure',
 
   // exercise picker / custom exercise
   'picker.newAria': 'New custom exercise',

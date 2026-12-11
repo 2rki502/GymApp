@@ -111,6 +111,8 @@
   40%, 80% { transform: translateX(6px); }
 }
 .set-type {
+  display: grid;
+  place-items: center;
   height: 36px;
   border-radius: 8px;
   font-weight: 700;

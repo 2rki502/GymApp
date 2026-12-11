@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { homeCategoryRoutines } from '@/data/plans';
 import { weekdayName } from '@/domain/dates';
 import { uid } from '@/domain/id';
-import type { Split } from '@/domain/types';
+import type { Routine, Split } from '@/domain/types';
 import { t } from '@/i18n';
 import { goBack, navigate } from '@/lib/router';
+import { useTrainingPrefs } from '@/store/selectors';
 import { useData } from '@/store/useData';
 import { Group, Row, Toggle } from '@/ui/controls';
 import { confirm, toast } from '@/ui/dialogs';
@@ -14,14 +16,38 @@ export function SplitEditorScreen({ id }: { id: string }) {
   const existing = useData((s) => s.splits.find((x) => x.id === id));
   const routines = useData((s) => s.routines);
   const activeId = useData((s) => s.settings.activeSplitId);
-  const { saveSplit, deleteSplit, updateSettings } = useData();
+  const { saveSplit, saveRoutine, deleteSplit, updateSettings } = useData();
+  const prefs = useTrainingPrefs();
+  // Training at home: every single category (Chest, Back, Core…) can be put on a day, even
+  // without a routine for it yet. Picking one creates a home routine for it on save.
+  const categories = useMemo(() => {
+    if (!prefs || prefs.place === 'gym') return [];
+    return homeCategoryRoutines({ env: 'home', gear: prefs.gear, level: prefs.level, goals: prefs.goals, age: prefs.age });
+  }, [prefs]);
   const isNew = !existing;
   const [draft, setDraft] = useState<Split>(() => existing ?? { id: uid(), name: '', days: Array(7).fill(null) });
   const [makeActive, setMakeActive] = useState(isNew ? !activeId : activeId === draft.id);
 
   const onSave = () => {
     if (!draft.name.trim()) return toast(t('sp.nameRequired'), 'error');
-    saveSplit({ ...draft, name: draft.name.trim() });
+    // Home categories picked for a day become routines the first time they are used.
+    const created = new Map<string, string>();
+    const days = draft.days.map((d) => {
+      if (!d?.startsWith(CAT)) return d;
+      const key = d.slice(CAT.length);
+      if (!created.has(key)) {
+        const c = categories.find((x) => x.key === key);
+        if (!c) return null;
+        const stamp = new Date().toISOString();
+        // Don't clash with an existing routine of the same name (a gym "Legs", say).
+        const taken = routines.some((x) => x.name.trim().toLowerCase() === c.name.toLowerCase());
+        const r: Routine = { id: uid(), name: taken ? t('sp.homeCopy', { name: c.name }) : c.name, color: c.color, exercises: c.exercises.map((e) => ({ id: uid(), ...e })), createdAt: stamp, updatedAt: stamp };
+        saveRoutine(r);
+        created.set(key, r.id);
+      }
+      return created.get(key)!;
+    });
+    saveSplit({ ...draft, days, name: draft.name.trim() });
     if (makeActive) updateSettings({ activeSplitId: draft.id });
     else if (activeId === draft.id) updateSettings({ activeSplitId: null });
     toast(t('sp.saved'), 'success');
@@ -50,7 +76,7 @@ export function SplitEditorScreen({ id }: { id: string }) {
         aria-label={t('sp.namePlaceholder')}
       />
 
-      {routines.length === 0 ? (
+      {routines.length === 0 && categories.length === 0 ? (
         <div className="card" style={{ marginTop: 16 }}>
           <p className="muted">{t('sp.needRoutines')}</p>
           <button className="btn btn-primary btn-sm" style={{ marginTop: 12 }} onClick={() => navigate('/workouts/routine/new')}>
@@ -71,11 +97,32 @@ export function SplitEditorScreen({ id }: { id: string }) {
                 onChange={(e) => setDraft({ ...draft, days: draft.days.map((x, j) => (j === i ? e.target.value || null : x)) })}
               >
                 <option value="">{t('wk.rest')}</option>
-                {routines.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.name}
-                  </option>
-                ))}
+                {categories.length > 0 ? (
+                  <>
+                    {routines.length > 0 && (
+                      <optgroup label={t('sp.myRoutines')}>
+                        {routines.map((r) => (
+                          <option key={r.id} value={r.id}>
+                            {r.name}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                    <optgroup label={t('sp.homeCategories')}>
+                      {categories.map((c) => (
+                        <option key={c.key} value={CAT + c.key}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                  </>
+                ) : (
+                  routines.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name}
+                    </option>
+                  ))
+                )}
               </select>
             </div>
           ))}
@@ -105,3 +152,7 @@ export function SplitEditorScreen({ id }: { id: string }) {
     </Screen>
   );
 }
+
+/** Day value for a home category that has no routine yet. */
+const CAT = 'cat:';
+

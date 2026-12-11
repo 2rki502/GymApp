@@ -215,8 +215,8 @@ await check('library home section shows routines', async () => {
   await page.locator('.lib-section', { hasText: 'Routines' }).waitFor();
   await shot('library-home');
   // Muscle-based names and categories at home, and a full-body stretch.
-  await page.getByRole('button', { name: /Bodyweight Chest & Back/ }).waitFor();
-  await page.locator('.tpl-card', { hasText: 'HIIT Express' }).locator('.tpl-kind', { hasText: 'Cardio Workout' }).waitFor();
+  await page.getByRole('button', { name: /Bodyweight Chest/ }).waitFor();
+  await page.locator('.tpl-card', { hasText: 'HIIT Express' }).locator('.tpl-kind', { hasText: 'Cardio' }).waitFor();
   await page.getByRole('button', { name: /Full Body Stretching/ }).first().click();
   await page.getByText('Cat-Cow').waitFor();
   await page.getByRole('button', { name: /Back to Library/ }).click();
@@ -587,12 +587,20 @@ await check('workout preferences personalise the whole app', async () => {
   await page.getByRole('tab', { name: 'Splits' }).click();
   await page.getByRole('button', { name: /4-Day Muscle Plan/ }).waitFor();
   if (await page.getByRole('heading', { name: 'At the gym' }).count()) throw new Error('gym programs shown to a home user');
-  // Home workouts are named after the muscles they train, never with gym split terms.
+  // Home workouts use one simple category each: never gym terms, never a pair like "Chest & Back".
   const homePlan = page.getByRole('button', { name: /4-Day Muscle Plan/ });
-  for (const n of ['Chest & Back', 'Legs & Glutes', 'Arms & Shoulders', 'Full Body Workout']) await homePlan.locator('.wk-names i', { hasText: n }).waitFor();
+  const fourDay = await homePlan.locator('.wk-names i').allTextContents();
+  if (fourDay.join() !== 'Chest,Back,Shoulders,Legs') throw new Error(`4-day plan workouts: ${fourDay.join()}`);
   const homeNames = (await page.locator('.preset .wk-names i').allTextContents()).join(' | ');
-  if (/\b(Push|Pull|Upper|Lower)\b/.test(homeNames)) throw new Error(`gym terms in home workouts: ${homeNames}`);
+  if (/\b(Push|Pull|Upper|Lower)\b|&(?! Mobility)/.test(homeNames)) throw new Error(`combined or gym names at home: ${homeNames}`);
   await shot('splits-home-names');
+  // The schedule editor offers every home category as its own option (nothing is saved here).
+  await page.getByRole('button', { name: 'New split' }).click();
+  const options = await page.locator('select.day-select').first().locator('optgroup[label="Home workouts"] option').allTextContents();
+  const want = ['Chest', 'Back', 'Shoulders', 'Arms', 'Core', 'Legs', 'Glutes', 'Full Body', 'Cardio', 'Stretching & Mobility'];
+  if (want.some((n) => !options.includes(n))) throw new Error(`schedule editor categories: ${options.join()}`);
+  await shot('split-editor-categories');
+  await page.getByRole('button', { name: 'Cancel' }).click();
 
   // Saved across a reload; history and routines untouched.
   await page.goto(`${BASE}/?prefs=1`);

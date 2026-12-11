@@ -1305,3 +1305,160 @@
   font-size: 13px;
   color: var(--text-2);
 }
+
+/* ── Food recognition upgrades ─────────────────────────────────────────── */
+
+/* A recent food with a one-tap "log it again" button beside it. */
+.ff-row-wrap {
+  display: flex;
+  align-items: center;
+}
+.ff-row-wrap .ff-row {
+  flex: 1;
+  min-width: 0;
+}
+.ff-quick {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  margin-inline-end: 10px;
+  border-radius: 50%;
+  color: var(--accent-fg);
+  background: var(--fill-soft);
+  transition: transform 0.15s ease;
+}
+.ff-quick:active {
+  transform: scale(0.88);
+}
+
+/* Scanner: the frame turns solid green the moment a code is read. */
+.ff-camera.is-hit .ff-frame {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  animation: ff-hit 0.35s ease-out;
+}
+@keyframes ff-hit {
+  from {
+    transform: scale(1.06);
+  }
+}
+.ff-torch {
+  position: absolute;
+  top: 12px;
+  inset-inline-end: 12px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(8px);
+}
+.ff-torch.is-on {
+  color: #000;
+  background: #ffd60a;
+}
+
+/* Not found: the ways forward, each with a line saying what it does. */
+.ff-missing-opts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+}
+.ff-missing-opts .ff-row {
+  border-radius: var(--radius);
+  background: var(--surface);
+  text-decoration: none;
+  color: inherit;
+}
+.ff-missing-opts .ff-row span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.ff-missing-opts .ff-row small {
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.ff-star {
+  flex: none;
+  margin-inline-start: auto;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: var(--text-2);
+  background: var(--fill-soft);
+  transition: transform 0.15s ease, color 0.15s ease;
+}
+.ff-star.is-on {
+  color: var(--pink);
+}
+.ff-star:active {
+  transform: scale(0.88);
+}
+
+/* Where the numbers come from (never claimed as verified unless they are reference data). */
+.ff-source {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 4px;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+.ff-source.is-reference {
+  color: var(--accent-fg);
+}
+.ff-warn.is-soft {
+  align-items: flex-start;
+  padding: 10px 12px;
+  margin-top: 10px;
+}
+.ff-warn.is-soft p {
+  margin: 0;
+  font-size: 13.5px;
+}
+
+.ff-more {
+  margin-top: 14px;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 14px;
+}
+.ff-more summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.ff-more p {
+  margin: 10px 0 0;
+  color: var(--text-2);
+  line-height: 1.4;
+}
+.ff-more strong {
+  color: var(--text);
+}
+.ff-extras {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 16px;
+  margin: 10px 0 0;
+}
+.ff-extras div {
+  display: flex;
+  justify-content: space-between;
+}
+.ff-extras dt {
+  color: var(--text-2);
+}
+.ff-extras dd {
+  margin: 0;
+  font-weight: 600;
+}

@@ -8,6 +8,7 @@ import type {
   BodyWeightEntry, Exercise, FoodEntry, ID, MeasurementEntry, NutritionProfile, ProgressPhotoMeta, Routine, Settings, Split, Workout,
 } from '@/domain/types';
 import type { RoutineTemplate, SplitPreset } from '@/data/templates';
+import type { FoodItem } from '@/domain/food';
 import { safeStorage } from './storage';
 
 export interface RestTimer {
@@ -31,6 +32,8 @@ export interface DataState {
   /** True when the user chose to skip nutrition onboarding. */
   nutritionSkipped: boolean;
   foodLog: FoodEntry[];
+  /** Foods starred in the food finder (a snapshot, so they work offline). */
+  foodFavorites: FoodItem[];
   session: Workout | null;
   rest: RestTimer | null;
 }
@@ -81,6 +84,7 @@ export function emptyData(): DataState {
     nutrition: null,
     nutritionSkipped: false,
     foodLog: [],
+    foodFavorites: [],
     session: null,
     rest: null,
   };
@@ -131,13 +135,15 @@ interface Actions {
   skipNutrition: (skipped: boolean) => void;
   saveFood: (e: FoodEntry) => void;
   deleteFood: (id: ID) => void;
+  /** Star or unstar a food (matched by its id). */
+  toggleFavorite: (item: FoodItem) => void;
 
   // whole-dataset
   replaceAll: (data: ReplaceData) => void;
   resetAll: () => void;
 }
 
-type NutritionKeys = 'nutrition' | 'nutritionSkipped' | 'foodLog';
+type NutritionKeys = 'nutrition' | 'nutritionSkipped' | 'foodLog' | 'foodFavorites';
 /** Nutrition fields are optional: when omitted (e.g. sample data) the current ones are kept. */
 export type ReplaceData = Omit<DataState, 'session' | 'rest' | NutritionKeys> & Partial<Pick<DataState, NutritionKeys>>;
 
@@ -290,6 +296,12 @@ export const useData = create<Store>()(
           foodLog: s.foodLog.some((x) => x.id === e.id) ? s.foodLog.map((x) => (x.id === e.id ? e : x)) : [...s.foodLog, e],
         })),
       deleteFood: (id) => set((s) => ({ foodLog: s.foodLog.filter((e) => e.id !== id) })),
+      toggleFavorite: (item) =>
+        set((s) => ({
+          foodFavorites: s.foodFavorites.some((f) => f.id === item.id)
+            ? s.foodFavorites.filter((f) => f.id !== item.id)
+            : [item, ...s.foodFavorites].slice(0, 50),
+        })),
 
       replaceAll: (data) => set({ ...data, session: null, rest: null }),
       resetAll: () => set({ ...emptyData() }),
@@ -310,6 +322,7 @@ export const useData = create<Store>()(
         nutrition: s.nutrition,
         nutritionSkipped: s.nutritionSkipped,
         foodLog: s.foodLog,
+        foodFavorites: s.foodFavorites,
         session: s.session,
         rest: s.rest,
       }),

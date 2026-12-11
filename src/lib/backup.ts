@@ -36,7 +36,7 @@ export function parseBackup(text: string): BackupData {
     throw new Error(t('backup.newer'));
   }
   const d = raw.data;
-  const arrays = ['workouts', 'routines', 'splits', 'bodyWeights', 'measurements', 'photos', 'customExercises', 'foodLog'] as const;
+  const arrays = ['workouts', 'routines', 'splits', 'bodyWeights', 'measurements', 'photos', 'customExercises', 'foodLog', 'foodFavorites'] as const;
   for (const k of arrays) {
     if (d[k] !== undefined && !isArr(d[k])) throw new Error(t('backup.corrupt', { key: k }));
   }
@@ -62,6 +62,7 @@ export function parseBackup(text: string): BackupData {
     nutrition: validProfile(d.nutrition) ? cleanGoals(d.nutrition) : null,
     nutritionSkipped: d.nutritionSkipped === true,
     foodLog: ((d.foodLog as unknown[] | undefined) ?? []).filter(validFood) as BackupData['foodLog'],
+    foodFavorites: ((d.foodFavorites as unknown[] | undefined) ?? []).filter(validFavorite) as BackupData['foodFavorites'],
   };
 }
 
@@ -88,6 +89,12 @@ function cleanGoals(p: NutritionProfile): NutritionProfile {
 function validFood(v: unknown): boolean {
   return isObj(v) && typeof v.id === 'string' && typeof v.date === 'string' && typeof v.name === 'string'
     && isNum(v.kcal) && isNum(v.protein) && isNum(v.carbs) && isNum(v.fat);
+}
+
+/** A starred food: something that can be logged again (name, unit, and nutrition or none). */
+function validFavorite(v: unknown): boolean {
+  return isObj(v) && typeof v.id === 'string' && typeof v.name === 'string' && (v.unit === 'g' || v.unit === 'ml')
+    && isArr(v.servings) && (v.per100 === null || (isObj(v.per100) && isNum(v.per100.kcal)));
 }
 
 export function downloadJSON(filename: string, obj: unknown) {

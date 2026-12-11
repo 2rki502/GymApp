@@ -169,9 +169,10 @@ function Dashboard({ goals, targets }: { goals: Goals; targets: Targets }) {
   );
 }
 
-const MacroLine = ({ e }: { e: Intake }) => (
+/** "Protein 12 g · Carbs – · Fat 3 g": a macro the product didn't list shows as unknown, not 0. */
+const MacroLine = ({ e }: { e: Intake & { missing?: FoodEntry['missing'] } }) => (
   <span className="num food-macros">
-    {MACROS.map((m) => `${t(m.label)} ${grams(e[m.key])}`).join(' · ')}
+    {MACROS.map((m) => `${t(m.label)} ${e.missing?.includes(m.key) ? '–' : grams(e[m.key])}`).join(' · ')}
   </span>
 );
 
@@ -297,7 +298,7 @@ function FoodSheet({ entry, date, onClose }: { entry: FoodTarget; date: LocalDat
     const unchanged =
       editing && editing.kcal === kcalRounded && editing.protein === macros.protein && editing.carbs === macros.carbs && editing.fat === macros.fat;
     const keep = unchanged
-      ? { amount: editing.amount, unit: editing.unit, servingLabel: editing.servingLabel, per100: editing.per100, source: editing.source }
+      ? { amount: editing.amount, unit: editing.unit, servingLabel: editing.servingLabel, per100: editing.per100, source: editing.source, missing: editing.missing }
       : { source: 'manual' as const };
     useData.getState().saveFood({
       id: editing?.id ?? uid(),

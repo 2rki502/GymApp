@@ -44,7 +44,9 @@ const ctx = await browser.newContext({
   reducedMotion: 'reduce',
 });
 const page = await ctx.newPage();
-page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+// A 404 from the product database just means "not in the database" (expected when testing that).
+const expected404 = (m) => /status of 404/.test(m.text()) && /openfoodfacts\.org\/api\/v2\/product\//.test(m.location()?.url ?? '');
+page.on('console', (m) => m.type() === 'error' && !expected404(m) && errors.push(m.text()));
 page.on('pageerror', (e) => errors.push(String(e)));
 
 const shot = (name) => page.screenshot({ path: join(SHOTS, `${String(++step).padStart(2, '0')}-${name}.png`) });
@@ -193,6 +195,59 @@ await check('search a common food and log a serving', async () => {
   // 2,540 left before; a cup of cooked rice is 205 kcal (USDA).
   await page.locator('.kcal-big').getByText('2,335').waitFor();
   await page.getByText('1 cup (158 g)').first().waitFor();
+  await tab('Home');
+});
+
+await check('scan a product barcode, log it, scan the next; favourites and quick add', async () => {
+  // The product database is stubbed so the flow doesn't depend on the network.
+  const laban = {
+    code: '6281007023504', product_name: 'Almarai fresh laban low fat', product_name_ar: 'لبن المراعي قليل الدسم', brands: 'Almarai',
+    quantity: '1 L', product_quantity: 1000, product_quantity_unit: 'ml', serving_size: '200 ml', serving_quantity: 200,
+    nutriments: { 'energy-kcal_100g': 43, proteins_100g: 3.2, carbohydrates_100g: 4.7, fat_100g: 1.3, sugars_100g: 4.7, salt_100g: 0.13 },
+  };
+  let requests = 0;
+  await page.route('https://world.openfoodfacts.org/api/v2/product/**', (route) => {
+    requests++;
+    const known = route.request().url().includes('6281007023504');
+    return route.fulfill({ status: known ? 200 : 404, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(known ? { status: 1, product: laban } : { status: 0 }) });
+  });
+  await tab('Nutrition');
+  await page.getByRole('button', { name: 'Add Food' }).first().click();
+  await page.getByRole('button', { name: 'Scan a barcode or QR code' }).click();
+  const lookUp = async (code) => {
+    await page.getByLabel('Or type the barcode number').fill(code);
+    await page.getByRole('button', { name: 'Look up' }).click();
+  };
+  await lookUp('6281007023504');
+  await page.getByRole('heading', { name: 'Almarai fresh laban low fat' }).waitFor();
+  // Per serving: 200 ml of 43 kcal/100 ml = 86 kcal; the source is shown honestly.
+  await page.locator('.ff-kcal-big').getByText('86').waitFor();
+  await page.getByText(/entered by the community/).waitFor();
+  await page.getByRole('button', { name: 'Add to favourites' }).click();
+  await shot('food-scanned-detail');
+  await page.locator('.ff-add').click();
+  // Straight back to the scanner for the next item.
+  await page.getByText('Added. Scan the next item').waitFor();
+  await page.getByLabel('Or type the barcode number').waitFor();
+  // The same barcode again: answered from the cache, no second request.
+  await lookUp('6281007023504');
+  await page.getByRole('heading', { name: 'Almarai fresh laban low fat' }).waitFor();
+  if (requests !== 1) throw new Error(`expected 1 product request, got ${requests}`);
+  await page.getByRole('button', { name: /Back/ }).first().click();
+  // An unknown barcode offers ways forward, not just an error.
+  await page.getByRole('button', { name: 'Scan a barcode or QR code' }).click();
+  await lookUp('6287014442772');
+  await page.getByText('Enter it from the label').waitFor();
+  await page.getByText('Search by name or brand').waitFor();
+  await shot('food-not-found');
+  await page.getByRole('button', { name: /Back/ }).first().click();
+  // Favourites, and one-tap "log it again" from Recent.
+  await page.locator('.ff-section', { hasText: 'Favourites' }).getByText('Almarai fresh laban low fat').waitFor();
+  await page.getByRole('button', { name: 'Add Almarai fresh laban low fat again, same amount' }).click();
+  await page.getByText(/Almarai fresh laban low fat added to/).waitFor();
+  await shot('food-finder-favourites');
+  await page.getByRole('button', { name: 'Cancel' }).first().click();
+  await page.unroute('https://world.openfoodfacts.org/api/v2/product/**');
   await tab('Home');
 });
 

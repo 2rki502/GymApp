@@ -183,25 +183,44 @@ targets, what has been eaten, what is left, and the day's food log.
   cola…) with Arabic names and USDA household servings. They are generated from **USDA FoodData Central**
   (SR Legacy, public domain) and work instantly and offline. Drinks are converted to per 100 ml with each
   drink's measured weight. Regenerate the file rather than editing numbers by hand.
-- **Products and barcodes** come from **Open Food Facts** (`src/lib/foodApi.ts`): free, no API key,
-  ODbL licensed, credited where shown.
-  - Barcode lookup is fast and reliable.
-  - Text search is rate-limited by the server (about 10 per minute) and is often slow or busy, so it
-    runs only when asked or when nothing on the device matches. The client keeps under the limit and
-    caches results.
+- **Products and barcodes** come from **Open Food Facts** (`src/lib/foodApi.ts`): free, no API key
+  (nothing secret ships with the app), ODbL licensed, credited where shown.
+  - **Lookup pipeline:** your own products first (a barcode you entered by hand is recognised
+    instantly), then memory, then the device cache (`src/lib/productStore.ts`, IndexedDB), then one
+    network request. A cached product older than a week is shown at once and refreshed in the
+    background. Identical lookups in flight share one request; timeouts and dropped connections are
+    retried with exponential backoff and jitter. "Not found" is remembered for a day (Retry skips it).
+    Previously scanned products work offline.
+  - **Rate limits:** Open Food Facts allows 15 product reads and 10 searches a minute per IP address
+    and may ban IPs that go over. The client keeps itself under both (cached answers don't count) and
+    never retries a "busy" reply.
+  - **Search** uses Open Food Facts' search service (`search.openfoodfacts.org`, English and Arabic).
+    The old `/cgi/search.pl` endpoint now refuses anonymous requests.
+  - **Data model** (`src/domain/food.ts`): values are stored per 100 g/ml with the label's original
+    basis, source, last update, allergens and ingredients. Saturated fat, sugars, fibre and sodium are
+    kept when listed and stay unknown (never 0) when not. `validateNutrition` flags calories that
+    disagree with the macros and impossible macro totals. A kJ figure typed into the kcal field is
+    converted only when the macros confirm it. Open Food Facts data is labelled as community data,
+    never as verified; the bundled USDA foods are reference data.
 - **Codes** (`src/domain/food.ts`, `parseScannedCode`):
   - Accepted: EAN-13, EAN-8, UPC-A and UPC-E (expanded), checked with their check digit so a misread is
-    rejected.
+    rejected. A UPC's 12- and 13-digit forms are one product.
   - QR codes are accepted when they identify a product: GS1 Digital Link (`https://…/01/<GTIN>`) or
     GS1 element strings. Products are keyed by barcode, so QR alone could not cover them.
 - **Never 0 kcal by accident:** a product with no usable nutrition (energy missing, impossible, or 0
   with no macros) can't be logged as-is. It opens the manual form pre-filled, asking for the label
-  values. Individual missing macros are flagged.
-- **Camera** (`src/lib/scanner.ts`): needs https. On the LAN `http://` address, type the barcode
-  instead. Denied, missing or busy cameras each get a clear message, and typing the number always
-  works.
-- Logged entries keep their serving, barcode and per-100 values, so a scanned product is in Recent
-  next time, even offline. Every value stays editable.
+  values. Individual missing macros are shown as unknown ("–"), in the diary too.
+- **Camera** (`src/lib/scanner.ts`): the browser's own barcode detector where it has one (Android
+  Chrome), otherwise zxing-wasm served from this site. A code with a valid check digit is accepted on
+  the first read, with a short vibration; scanning stops after a read. Continuous focus and a
+  flashlight button where the camera supports them. Needs https; typing the number always works.
+- **After adding a scanned product** the scanner reopens for the next item. Favourites (heart), one-tap
+  "log again" on recent foods, and the amount used last time are remembered.
+- **Not found:** enter it from the label (saved with the barcode, so it scans instantly next time),
+  search by name or brand, or add it to Open Food Facts.
+- **Measure, don't assume:** `node scripts/food-perf.mjs` (with the dev server running) times
+  lookups (network, memory, device, offline), duplicate requests, search and barcode decoding against
+  real Saudi-market barcodes from the SFDA product register.
 
 ## Languages
 

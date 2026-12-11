@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  fromOpenFoodFacts, lookupCodes, nutritionFor, parseScannedCode, rankByName, searchBuiltIn, type BuiltInFood,
+  extrasFor, fromOpenFoodFacts, itemFromEntry, lastAmount, loggedProduct, nutritionFor, parseScannedCode, productKey, rankByName,
+  searchBuiltIn, validateNutrition, type BuiltInFood,
 } from './food';
+import type { FoodEntry } from './types';
 
 describe('scanned codes', () => {
   it('accepts valid retail barcodes (EAN-13, EAN-8, UPC-A)', () => {
@@ -31,10 +33,11 @@ describe('scanned codes', () => {
     expect(parseScannedCode('   ')).toEqual({ ok: false, reason: 'empty' });
   });
 
-  it('tries both the 12- and 13-digit forms of a UPC when looking it up', () => {
-    expect(lookupCodes('012000001291')).toEqual(['012000001291', '0012000001291']);
-    expect(lookupCodes('0012000001291')).toEqual(['0012000001291', '012000001291']);
-    expect(lookupCodes('5449000000996')).toEqual(['5449000000996']);
+  it('treats the 12- and 13-digit forms of a UPC as one product', () => {
+    expect(productKey('012000001291')).toBe('0012000001291');
+    expect(productKey('0012000001291')).toBe('0012000001291');
+    expect(productKey('5449000000996')).toBe('5449000000996');
+    expect(productKey('96385074')).toBe('96385074');
   });
 });
 
@@ -110,3 +113,86 @@ describe('search', () => {
     expect(rankByName('pepsi', items).map((i) => i.name)).toEqual(['Pepsi', 'Pepsi Max', 'Aquafina']);
   });
 });
+
+describe('nutrition data quality', () => {
+  const base = { code: '6281007023504', product_name: 'Laban', brands: 'Almarai' };
+
+  it('marks community data as community data, never as verified', () => {
+    const f = fromOpenFoodFacts({ ...base, nutriments: { 'energy-kcal_100g': 43, proteins_100g: 3, carbohydrates_100g: 4.6, fat_100g: 1.5 } }, 'en');
+    expect(f.meta).toMatchObject({ provider: 'off', verification: 'community', quality: 'complete', issues: [] });
+  });
+
+  it('flags calories that disagree with the macros (a per-serving value typed as per 100 g)', () => {
+    const f = fromOpenFoodFacts({ ...base, nutriments: { 'energy-kcal_100g': 200, proteins_100g: 3, carbohydrates_100g: 4.6, fat_100g: 1.5 } }, 'en');
+    expect(f.per100?.kcal).toBe(200); // the label's number is kept, not "corrected"
+    expect(f.meta?.issues).toContain('energyMismatch');
+    expect(f.meta?.quality).toBe('suspect');
+  });
+
+  it('converts kJ typed into the kcal field only when the macros confirm it', () => {
+    // Babybel-style record: 1678 "kcal" is 401 kcal, which matches 22 g protein + 0 carbs + 35 g fat... roughly
+    const kj = fromOpenFoodFacts({ ...base, nutriments: { 'energy-kcal_100g': 1678, proteins_100g: 22, carbohydrates_100g: 0.5, fat_100g: 34 } }, 'en');
+    expect(kj.per100?.kcal).toBe(401);
+    expect(kj.meta?.issues).toContain('energyUnitFixed');
+    // Impossible and unconfirmed: no nutrition rather than a guess.
+    expect(fromOpenFoodFacts({ ...base, nutriments: { 'energy-kcal_100g': 1678, proteins_100g: 2 } }, 'en').per100).toBeNull();
+  });
+
+  it('flags more than 100 g of macros per 100 g', () => {
+    expect(validateNutrition({ kcal: 500, protein: 60, carbs: 60, fat: 5 }, [])).toContain('macroSum');
+    expect(validateNutrition({ kcal: 44, protein: 0, carbs: 10.9, fat: 0 }, [])).toEqual([]);
+    expect(validateNutrition({ kcal: 999, protein: 0, carbs: 0, fat: 0 }, ['protein'])).toEqual([]); // can't check with a macro unknown
+  });
+
+  it('keeps extra nutrients, unknown ones as unknown (never 0), sodium in mg', () => {
+    const f = fromOpenFoodFacts({ ...base, nutriments: { 'energy-kcal_100g': 43, proteins_100g: 3, carbohydrates_100g: 4.6, fat_100g: 1.5, sugars_100g: 4.6, salt_100g: 0.1 } }, 'en');
+    expect(f.extras).toEqual({ satFat: null, sugar: 4.6, fiber: null, sodiumMg: 40 });
+  });
+
+  it('keeps where the label stated its numbers, and source details', () => {
+    const f = fromOpenFoodFacts(
+      { ...base, nutrition_data_per: 'serving', last_modified_t: 1700000000, allergens_tags: ['en:milk'], countries_tags: ['en:saudi-arabia'], ingredients_text_ar: 'حليب', nutriments: { 'energy-kcal_100g': 43, proteins_100g: 3, carbohydrates_100g: 4.6, fat_100g: 1.5 } },
+      'ar',
+    );
+    expect(f.meta).toMatchObject({ labelBasis: 'serving', allergens: ['milk'], countries: ['saudi-arabia'], ingredients: 'حليب', updatedAt: '2023-11-14T22:13:20.000Z' });
+  });
+
+  it('reads brands from the search service ("xx:" language tags)', () => {
+    expect(fromOpenFoodFacts({ code: '1', product_name: 'Laban', brands: ['xx:Almarai', 'xx:المراعي'], nutriments: {} }, 'en').brand).toBe('Almarai');
+  });
+});
+
+describe('nutrition maths for any amount', () => {
+  it('scales per-100 values: 25 g protein per 100 g, 150 g eaten = 37.5 g', () => {
+    expect(nutritionFor({ kcal: 400, protein: 25, carbs: 50, fat: 10 }, 150)).toEqual({ kcal: 600, protein: 37.5, carbs: 75, fat: 15 });
+    expect(nutritionFor({ kcal: 44, protein: 0, carbs: 10.9, fat: 0 }, 660)).toEqual({ kcal: 290, protein: 0, carbs: 71.9, fat: 0 }); // 2 cans
+  });
+
+  it('scales extra nutrients and leaves unknown ones unknown', () => {
+    expect(extrasFor({ satFat: 1, sugar: 4.6, fiber: null, sodiumMg: 40 }, 250)).toEqual({ satFat: 2.5, sugar: 11.5, fiber: null, sodiumMg: 100 });
+  });
+});
+
+describe("the user's own products", () => {
+  const entry = (o: Partial<FoodEntry>): FoodEntry => ({
+    id: 'e', date: '2026-12-01', meal: 'lunch', name: 'Date bar', kcal: 180, protein: 4, carbs: 30, fat: 5, createdAt: '2026-12-01T10:00:00Z', ...o,
+  });
+
+  it('finds a barcode the user logged before, newest first, either UPC form', () => {
+    const log = [entry({ id: 'a', barcode: '012000001291', createdAt: '2026-11-01T00:00:00Z' }), entry({ id: 'b', barcode: '0012000001291', createdAt: '2026-12-01T00:00:00Z' })];
+    expect(loggedProduct('012000001291', log)?.id).toBe('b');
+    expect(loggedProduct('5449000000996', log)).toBeNull();
+  });
+
+  it('turns a hand-entered product into "your product", logged as a whole portion', () => {
+    const f = itemFromEntry(entry({ barcode: '6287014442772', source: 'manual' }), '');
+    expect(f).toMatchObject({ portionOnly: true, barcode: '6287014442772', meta: { verification: 'user' } });
+  });
+
+  it('remembers the amount used last time', () => {
+    const log = [entry({ barcode: '5449000000996', amount: 330, createdAt: '2026-11-01T00:00:00Z' }), entry({ id: 'n', barcode: '5449000000996', amount: 660 })];
+    expect(lastAmount({ name: 'Coke', barcode: '5449000000996' }, log)).toBe(660);
+    expect(lastAmount({ name: 'Other' }, log)).toBeNull();
+  });
+});
+

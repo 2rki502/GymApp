@@ -249,6 +249,8 @@ export interface FoodEntry {
   servingLabel?: string;
   /** per-100 nutrition, so the food can be logged again with a different amount */
   per100?: { kcal: number; protein: number; carbs: number; fat: number };
+  /** macros the source didn't give: counted as 0 in totals, and shown as unknown */
+  missing?: ('protein' | 'carbs' | 'fat')[];
 }
 
 export type PRKind = 'weight' | 'e1rm' | 'reps' | 'duration';

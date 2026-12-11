@@ -1,5 +1,7 @@
 import { fmtReps, levelLabel, localizeTemplate } from '@/data/localize';
+import { routineKind } from '@/data/plans';
 import { HOME_ROUTINES } from '@/data/templates';
+import { kindLabel } from '@/domain/workoutNames';
 import { startTemplate } from '@/features/session/actions';
 import { t } from '@/i18n';
 import { navigate } from '@/lib/router';
@@ -45,6 +47,9 @@ export function TemplateDetailScreen({ id }: { id: string }) {
           </span>
           <span>
             <Icon name="dumbbell" size={15} /> {tpl.equipment}
+          </span>
+          <span>
+            <Icon name="target" size={15} /> {kindLabel(routineKind(tpl.exercises))}
           </span>
         </div>
       </div>

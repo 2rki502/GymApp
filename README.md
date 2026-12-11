@@ -132,6 +132,25 @@ Home equipment is an independent multi-select. **Bodyweight** combines with any 
 selecting nothing means bodyweight only. Home plans mix the kinds of equipment you selected (for
 example dumbbell, band and bodyweight exercises) and never use equipment you don't have.
 
+## Workout names: home vs gym
+
+Home and gym workouts use different names, decided in `src/domain/workoutNames.ts`.
+
+- **Gym** programs keep the usual training terms: Push / Pull / Legs, Upper / Lower, Full Body,
+  and a Body Part Split (Chest & Triceps, Back & Biceps, Legs, Shoulders & Arms).
+- **Home** programs are organised by muscle group (Full Body Plan, 4-Day Muscle Plan and 5-Day Muscle
+  Plan). Each home workout is named after what its exercises train, *after* they are chosen for
+  the user's equipment: their primary muscles, weighted by sets, give names such as Chest & Back,
+  Legs & Glutes, Arms & Shoulders, Core Workout, Cardio Workout or Full Body Stretching. A workout
+  that is mostly chest can't come out as "Arms", and a conditioning finisher never renames a day.
+- **Both:** the Splits tab shows a set of programs for each place, each in its own terms.
+
+Exercises are shared by both places: there is still one record per exercise. Stretching & Mobility
+is a body area in the library, with seven stretches (each with its own animation), a Full Body
+Stretching routine, and a stretch suggestion on rest days. Tests in
+`src/domain/workoutNames.test.ts` check that home names never use split terms, in English or
+Arabic, and stay correct for every equipment set, level and goal.
+
 ## Nutrition
 
 On first launch a short questionnaire sets personal daily calorie and macro targets (goal, gender,

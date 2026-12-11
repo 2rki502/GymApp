@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { startOn } from '@/domain/schedule';
-import { programSets, recommendedProgramId } from '@/data/plans';
+import { programSets, programTier, recommendedProgramId } from '@/data/plans';
 import { formatDuration, formatLongDate, formatMonth, weekdayIndex, weekdayLetter, weekdayShort } from '@/domain/dates';
 import { workoutDurationSec, workoutSetCount } from '@/domain/metrics';
 import type { Routine, Workout } from '@/domain/types';
@@ -329,9 +329,10 @@ function SplitsTab() {
                 <div>
                   <strong>
                     {p.name}
-                    {p.id.startsWith(best) && (prefs?.level || prefs?.goals) && <em className="ob-rec">{t('plan.recommended')}</em>}
+                    {programTier(p.id) === best && (prefs?.level || prefs?.goals) && <em className="ob-rec">{t('plan.recommended')}</em>}
                   </strong>
                   <span className="muted">{p.description}</span>
+                  <WorkoutNames routines={p.routines} />
                 </div>
                 <div className="preset-days">
                   {startOn(p.days, weekdayIndex(new Date())).map((d, i) => (
@@ -348,3 +349,17 @@ function SplitsTab() {
     </>
   );
 }
+
+/** The workouts in a program, as coloured pills ("Chest & Back", "Legs & Glutes"…). */
+export function WorkoutNames({ routines }: { routines: { key: string; name: string; color: string }[] }) {
+  return (
+    <span className="wk-names">
+      {routines.map((r) => (
+        <i key={r.key} className={`color-${r.color}`}>
+          {r.name}
+        </i>
+      ))}
+    </span>
+  );
+}
+

@@ -523,6 +523,7 @@ export const GROUP_LABEL: Record<ExerciseGroup, string> = {
   legs: 'Legs',
   abs: 'Abs',
   fullbody: 'Full Body',
+  mobility: 'Stretching & Mobility',
   bodyweight: 'Bodyweight',
   dumbbell: 'Dumbbell & Kettlebell',
   barbell: 'Barbell',
@@ -531,7 +532,7 @@ export const GROUP_LABEL: Record<ExerciseGroup, string> = {
   custom: 'Custom',
 };
 
-export const GYM_GROUPS: ExerciseGroup[] = ['chest', 'back', 'shoulders', 'arms', 'legs', 'abs', 'fullbody'];
+export const GYM_GROUPS: ExerciseGroup[] = ['chest', 'back', 'shoulders', 'arms', 'legs', 'abs', 'fullbody', 'mobility'];
 export const HOME_GROUP_LIST: HomeGroup[] = ['bodyweight', 'dumbbell', 'barbell', 'band', 'noequipment'];
 
 export const MUSCLE_LABEL = (m: string) => m.replace(/\b\w/g, (c) => c.toUpperCase());

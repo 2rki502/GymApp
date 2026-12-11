@@ -53,9 +53,9 @@ export const HOME_ROUTINES: RoutineTemplate[] = [
     exercises: [x('bodyweight-squat', 3, '12-15', 60), x('incline-push-up', 3, '8-12', 60), x('glute-bridge', 3, '12-15', 45), x('prone-y-raise', 3, '10-12', 45), x('reverse-lunge', 2, '8 / leg', 60), x('dead-bug', 3, '6 / side', 45)],
   },
   {
-    id: 'tpl-bw-upper', name: 'Bodyweight Upper Body', level: 'Intermediate', minutes: 35, color: 'blue', equipment: 'No equipment',
-    description: 'Chest, back, shoulders and arms with no equipment. A sturdy table covers the pulling.',
-    exercises: [x('push-up', 4, '10-15', 75), x('inverted-row', 4, '8-12', 75), x('pike-push-up', 3, '8-10', 75), x('diamond-push-up', 3, '8-12', 60), x('prone-y-raise', 3, '12-15', 45), x('plank-shoulder-tap', 3, '10 / side', 45)],
+    id: 'tpl-bw-upper', name: 'Bodyweight Chest & Back', level: 'Intermediate', minutes: 35, color: 'blue', equipment: 'No equipment',
+    description: 'Chest and back with no equipment, plus some shoulder work. A sturdy table covers the rows.',
+    exercises: [x('push-up', 4, '10-15', 75), x('inverted-row', 4, '8-12', 75), x('wide-push-up', 3, '8-12', 60), x('pike-push-up', 3, '8-10', 75), x('prone-y-raise', 3, '12-15', 45), x('superman', 3, '12', 45)],
   },
   {
     id: 'tpl-bw-lower', name: 'Bodyweight Legs & Glutes', level: 'Intermediate', minutes: 35, color: 'lime', equipment: 'No equipment',
@@ -68,9 +68,9 @@ export const HOME_ROUTINES: RoutineTemplate[] = [
     exercises: [x('archer-push-up', 4, '5-8 / side', 90), x('chin-up', 4, '6-10', 120), x('elevated-pike-push-up', 3, '6-10', 90), x('pistol-squat', 3, '5-8 / leg', 90), x('nordic-curl', 3, '3-6', 120), x('hollow-hold', 3, '30-40s', 45)],
   },
   {
-    id: 'tpl-db-upper', name: 'Dumbbell Upper Body', level: 'Intermediate', minutes: 40, color: 'orange', equipment: 'Dumbbells',
-    description: 'Push, pull and arms with a pair of dumbbells and the floor as your bench.',
-    exercises: [x('db-floor-press', 4, '8-12', 90), x('db-bent-row', 4, '10-12', 75), x('arnold-press', 3, '8-12', 75), x('db-pullover', 3, '10-12', 60), x('hammer-curl', 3, '10-12', 60), x('db-tricep-kickback', 3, '12-15', 45)],
+    id: 'tpl-db-upper', name: 'Dumbbell Chest & Back', level: 'Intermediate', minutes: 40, color: 'orange', equipment: 'Dumbbells',
+    description: 'Presses, flys and rows with a pair of dumbbells and the floor as your bench.',
+    exercises: [x('db-floor-press', 4, '8-12', 90), x('db-bent-row', 4, '10-12', 75), x('db-floor-fly', 3, '10-12', 60), x('db-pullover', 3, '10-12', 60), x('db-row', 3, '10-12', 60), x('rear-delt-fly', 3, '12-15', 45)],
   },
   {
     id: 'tpl-db-lower', name: 'Dumbbell Legs & Glutes', level: 'Intermediate', minutes: 40, color: 'lime', equipment: 'Dumbbells',
@@ -78,9 +78,9 @@ export const HOME_ROUTINES: RoutineTemplate[] = [
     exercises: [x('goblet-squat', 4, '10-12', 90), x('db-rdl', 4, '10-12', 90), x('db-step-up', 3, '8-10 / leg', 75), x('walking-lunge', 3, '10 / leg', 75), x('db-glute-bridge', 3, '12-15', 60), x('calf-raise', 3, '15-20', 45)],
   },
   {
-    id: 'tpl-band-upper', name: 'Band Upper Body', level: 'Beginner', minutes: 30, color: 'pink', equipment: 'Resistance band',
-    description: 'A full upper-body session with one band and a door anchor.',
-    exercises: [x('band-chest-press', 3, '12-15', 45), x('band-lat-pulldown', 3, '12-15', 45), x('band-overhead-press', 3, '12-15', 45), x('band-face-pull', 3, '15-20', 45), x('band-curl', 2, '15', 30), x('band-pushdown', 2, '15', 30)],
+    id: 'tpl-band-upper', name: 'Band Arms & Shoulders', level: 'Beginner', minutes: 30, color: 'pink', equipment: 'Resistance band',
+    description: 'Shoulders, biceps and triceps with one band and a door anchor.',
+    exercises: [x('band-overhead-press', 3, '12-15', 45), x('band-lateral-raise', 3, '12-15', 45), x('band-face-pull', 3, '15-20', 45), x('band-curl', 3, '12-15', 30), x('band-pushdown', 3, '12-15', 30), x('band-tricep-extension', 3, '12-15', 30)],
   },
   {
     id: 'tpl-hiit-advanced', name: 'Advanced HIIT', level: 'Advanced', minutes: 25, color: 'pink', equipment: 'No equipment',
@@ -96,6 +96,11 @@ export const HOME_ROUTINES: RoutineTemplate[] = [
     id: 'tpl-db-power', name: 'Dumbbell Conditioning', level: 'Advanced', minutes: 30, color: 'orange', equipment: 'Dumbbells',
     description: 'Full-body power moves done back to back to build strength and fitness together.',
     exercises: [x('db-thruster', 4, '10', 60), x('db-snatch', 4, '6 / side', 60), x('db-clean-press', 3, '6-8', 75), x('renegade-row', 3, '8 / side', 60), x('db-woodchop', 3, '10 / side', 45)],
+  },
+  {
+    id: 'tpl-stretch', name: 'Full Body Stretching', level: 'Beginner', minutes: 12, color: 'teal', equipment: 'Mat',
+    description: 'Slow stretches for your back, hips, legs and chest. Ideal on rest days or after a workout.',
+    exercises: [x('cat-cow', 2, '45s', 15), x('childs-pose', 2, '45s', 15), x('cobra-stretch', 2, '30s', 15), x('hip-flexor-stretch', 2, '30s / side', 15), x('standing-quad-stretch', 2, '30s / side', 15), x('seated-hamstring-stretch', 2, '45s', 15), x('chest-opener-stretch', 2, '30s', 15)],
   },
 ];
 
@@ -133,5 +138,15 @@ export const SPLIT_PRESETS: SplitPreset[] = [
       { key: 'fb', name: 'Full Body B', color: 'teal', exercises: [x('deadlift', 3, '3-5', 180), x('overhead-press', 3, '6-8', 120), x('lat-pulldown', 3, '10-12', 90), x('walking-lunge', 3, '10 / leg', 90)] },
     ],
     days: ['fa', null, 'fb', null, 'fa', null, null],
+  },
+  {
+    id: 'bps', name: 'Body Part Split', description: '4 days · one or two muscle groups a day',
+    routines: [
+      { key: 'ct', name: 'Chest & Triceps', color: 'orange', exercises: [x('bench-press', 4, '6-8', 150), x('incline-db-press', 3, '8-12', 90), x('db-fly', 3, '12-15', 60), x('tricep-pushdown', 3, '10-12', 60), x('skull-crusher', 3, '10-12', 60)] },
+      { key: 'bb', name: 'Back & Biceps', color: 'blue', exercises: [x('pull-up', 3, '6-10', 120), x('barbell-row', 4, '8-10', 90), x('seated-cable-row', 3, '10-12', 75), x('barbell-curl', 3, '8-12', 60), x('hammer-curl', 3, '10-12', 60)] },
+      { key: 'lg', name: 'Legs', color: 'lime', exercises: [x('back-squat', 4, '5-8', 180), x('romanian-deadlift', 3, '8-10', 120), x('leg-press', 3, '10-12', 90), x('leg-curl', 3, '10-12', 60), x('calf-raise', 4, '12-15', 60)] },
+      { key: 'sa', name: 'Shoulders & Arms', color: 'pink', exercises: [x('overhead-press', 4, '6-8', 120), x('lateral-raise', 3, '12-15', 60), x('face-pull', 3, '12-15', 60), x('db-curl', 3, '10-12', 60), x('skull-crusher', 3, '10-12', 60)] },
+    ],
+    days: ['ct', 'bb', null, 'lg', 'sa', null, null],
   },
 ];

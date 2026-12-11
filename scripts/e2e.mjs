@@ -214,6 +214,12 @@ await check('library home section shows routines', async () => {
   await page.getByRole('tab', { name: 'Home' }).click();
   await page.locator('.lib-section', { hasText: 'Routines' }).waitFor();
   await shot('library-home');
+  // Muscle-based names and categories at home, and a full-body stretch.
+  await page.getByRole('button', { name: /Bodyweight Chest & Back/ }).waitFor();
+  await page.locator('.tpl-card', { hasText: 'HIIT Express' }).locator('.tpl-kind', { hasText: 'Cardio Workout' }).waitFor();
+  await page.getByRole('button', { name: /Full Body Stretching/ }).first().click();
+  await page.getByText('Cat-Cow').waitFor();
+  await page.getByRole('button', { name: /Back to Library/ }).click();
   await page.getByRole('button', { name: /HIIT Express/ }).click();
   await page.getByRole('button', { name: /Save/ }).click();
   await page.getByText('Saved to My Routines').waitFor();
@@ -579,8 +585,14 @@ await check('workout preferences personalise the whole app', async () => {
 
   // Programs are rebuilt for bodyweight at home.
   await page.getByRole('tab', { name: 'Splits' }).click();
-  await page.getByRole('button', { name: /Push \/ Pull \/ Legs · Home/ }).waitFor();
+  await page.getByRole('button', { name: /4-Day Muscle Plan/ }).waitFor();
   if (await page.getByRole('heading', { name: 'At the gym' }).count()) throw new Error('gym programs shown to a home user');
+  // Home workouts are named after the muscles they train, never with gym split terms.
+  const homePlan = page.getByRole('button', { name: /4-Day Muscle Plan/ });
+  for (const n of ['Chest & Back', 'Legs & Glutes', 'Arms & Shoulders', 'Full Body Workout']) await homePlan.locator('.wk-names i', { hasText: n }).waitFor();
+  const homeNames = (await page.locator('.preset .wk-names i').allTextContents()).join(' | ');
+  if (/\b(Push|Pull|Upper|Lower)\b/.test(homeNames)) throw new Error(`gym terms in home workouts: ${homeNames}`);
+  await shot('splits-home-names');
 
   // Saved across a reload; history and routines untouched.
   await page.goto(`${BASE}/?prefs=1`);

@@ -111,13 +111,15 @@ describe('training from goals', () => {
     programsFor({ env, gear, level: 'Intermediate', goals }).find((p) => p.id.startsWith('ul'))!.routines;
 
   it('puts conditioning finishers into the plan for fitness goals only', () => {
-    const cardio = (id: string) => byId.get(id)!.primary.includes('cardio') || byId.get(id)!.id === 'kettlebell-swing';
+    const cardio = (id: string) => [...byId.get(id)!.primary, ...byId.get(id)!.secondary].includes('cardio') || id === 'kettlebell-swing';
     const count = (rs: ReturnType<typeof exercisesOf>) => rs.filter((r) => r.exercises.some((e) => cardio(e.exerciseId))).length;
     expect(count(exercisesOf(g('muscle')))).toBe(0);
     expect(count(exercisesOf(g('fitness')))).toBe(2);
     expect(count(exercisesOf(g('muscle', 'fitness')))).toBe(1);
-    // Finishers at home are bodyweight when there is no equipment.
-    expect(count(exercisesOf(g('lose'), 'home', []))).toBe(2);
+    // Finishers at home are bodyweight when there is no equipment; the home plan has four workouts.
+    const home = exercisesOf(g('lose'), 'home', []);
+    expect(home).toHaveLength(4);
+    expect(count(home)).toBe(4);
   });
 
   it('trains with less volume to maintain', () => {

@@ -182,4 +182,12 @@ export const EXERCISE_META: Record<string, Meta> = {
   'band-lateral-walk': h(B, 'legs', ['lateral-lunge', 'donkey-kick']),
   'band-glute-bridge': h(B, 'legs', ['glute-bridge', 'single-leg-glute-bridge']),
   'band-pallof-press': h(I, 'abs', ['side-plank', 'plank-shoulder-tap']),
+  // ─── Stretching & mobility ─────────────────────────────────────────────────
+  'childs-pose': h(B, 'mobility', ['cat-cow', 'seated-hamstring-stretch']),
+  'cat-cow': h(B, 'mobility', ['childs-pose', 'cobra-stretch']),
+  'cobra-stretch': h(B, 'mobility', ['cat-cow', 'hip-flexor-stretch']),
+  'standing-quad-stretch': h(B, 'mobility', ['hip-flexor-stretch', 'seated-hamstring-stretch']),
+  'seated-hamstring-stretch': h(B, 'mobility', ['childs-pose', 'standing-quad-stretch']),
+  'hip-flexor-stretch': h(B, 'mobility', ['standing-quad-stretch', 'cobra-stretch']),
+  'chest-opener-stretch': h(B, 'mobility', ['cobra-stretch', 'cat-cow']),
 };

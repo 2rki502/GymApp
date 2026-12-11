@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { EXERCISES, GYM_GROUPS, HOME_GROUP_LIST } from '@/data/exercises';
 import { groupLabel, levelLabel, localizeExercise, localizeTemplate, muscleLabel } from '@/data/localize';
-import { homeRoutinesFor } from '@/data/plans';
+import { homeRoutinesFor, routineKind } from '@/data/plans';
+import { kindLabel } from '@/domain/workoutNames';
 import { availableIn, envsOf } from '@/domain/compat';
 import type { Env, Exercise, ExerciseGroup, GymGroup, Level } from '@/domain/types';
 import { matchesQuery } from '@/features/exercises/ExercisePicker';
@@ -176,12 +177,15 @@ export function LibraryScreen() {
   );
 }
 
+/** A library routine card. Its category shows when the name doesn't already say it ("HIIT Express" → Cardio Workout). */
 function TemplateCard({ tpl }: { tpl: RoutineTemplate }) {
+  const kind = kindLabel(routineKind(tpl.exercises));
   return (
     <button className={`tpl-card color-${tpl.color}`} onClick={() => navigate(`/library/routine/${tpl.id}`)}>
       <span className="tpl-glow" />
       <span className="badge">{levelLabel(tpl.level)}</span>
       <strong>{tpl.name}</strong>
+      {!tpl.name.includes(kind.replace(/\s*Workout$|^تمرين\s*/, '')) && <span className="tpl-kind">{kind}</span>}
       <span className="tpl-meta">
         <Icon name="clock" size={13} /> {t('time.minutes', { n: tpl.minutes })} · {t('n.exercises', { n: tpl.exercises.length })}
       </span>
